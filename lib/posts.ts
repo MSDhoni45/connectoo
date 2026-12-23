@@ -1,0 +1,157 @@
+import { context, using } from "./accounts";
+import type { Comment, Options } from "./adapters/types";
+import { newId } from "./auth";
+import { DAILY_POST_LIMIT, postingPaused } from "./config";
+import { q, withinLimit } from "./db";
+import { msg, PublishError, UserError } from "./errors";
+import { setAlarm } from "./alarm";
+import { loadSettings } from "./settings";
+import { getMedia } from "./media";
+import { platform, type Post } from "./platforms";
+export { UserError };
+
+const SELECT = `SELECT p.*, a.platform, a.handle FROM posts p JOIN accounts a ON a.id = p.account_id`;
+export const listPosts = (userId: string) => q<Post>(`${SELECT} WHERE p.user_id = $1 ORDER BY p.created_at DESC LIMIT 50`, [userId]);
+export async function getPost(userId: string, id: string) {
+  const [p] = await q<Post>(`${SELECT} WHERE p.id = $1 AND p.user_id = $2`, [id, userId]);
+  if (!p) throw new UserError("That post was not found.");
+  return p;
+}
+
+function checkTime(when?: string | null) {
+  if (!when) return null;
+  const d = new Date(when);
+  if (isNaN(+d)) throw new UserError("That date was not understood.");
+  if (+d < Date.now() - 60_000) throw new UserError("That time is in the past.");
+  if (+d > Date.now() + 366 * 86400_000) throw new UserError("Posts can be scheduled up to a year ahead.");
+  return d.toISOString();
+}
+function checkText(text: string, platformId: string, kind: Post["kind"]) {
+  const t = text.trim(), max = kind === "reply" ? 1000 : platform(platformId)?.post?.maxText ?? 0;
+  if (!max) throw new UserError("This account cannot take posts.");
+  if (t.length > max) throw new UserError(msg("That is too long for {p}. The limit is {n} characters.", { p: platform(platformId)!.name, n: max }));
+  if (platformId === "youtube" && /[<>]/.test(t)) throw new UserError("YouTube does not allow < or >.");
+  return t;
+}
+function checkOptions(o: Options = {}): Options {
+  const title = o.title?.trim() || undefined;
+  if (title && (title.length > 100 || /[<>]/.test(title))) throw new UserError("The title can have up to 100 characters, without < or >.");
+  if (o.visibility && !["private", "unlisted", "public"].includes(o.visibility)) throw new UserError("Choose who can see the video.");
+  return { title, visibility: o.visibility, kids: !!o.kids, ai: !!o.ai };
+}
+/** What still has to be fixed before this can go out, or null. */
+export async function missing(p: Post): Promise<string | null> {
+  const spec = platform(p.platform), m = await getMedia(p.media_id, p.user_id);
+  if (!spec?.ready()) return msg("{p} is not available right now.", { p: spec?.name ?? p.platform });
+  if (p.kind === "reply") return p.content ? null : "Write something first.";
+  if (!spec.post) return "This account cannot take posts.";
+  if (p.media_id && !m) return "The photo or video is gone. Please add it again.";
+  if (spec.post.media === "required" && !m) return msg(spec.post.accepts.length > 1 ? "{p} needs a photo or video." : "{p} needs a video.", { p: spec.name });
+  if (m && !spec.post.accepts.includes(m.mime.startsWith("image/") ? "image" : "video")) return msg(m.mime.startsWith("image/") ? "{p} posts here cannot include a photo." : "{p} posts here cannot include a video.", { p: spec.name });
+  if (spec.post.video && !p.options.title) return "YouTube needs a title.";
+  if (!p.content && !m) return "Write something first.";
+  const rule = spec.check?.(p.content, m);
+  if (rule) return rule;
+  if (p.platform === "instagram" && ((p.content.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0) > 30 || (p.content.match(/@[\w.]+/g)?.length ?? 0) > 20)) return "Instagram allows up to 30 hashtags and 20 mentions.";
+  return null;
+}
+
+type Input = { accountId: string; content: string; when?: string | null; source: string; options?: Options; mediaId?: string | null; reply?: Comment };
+export async function createPost(userId: string, i: Input) {
+  const [acc] = await q(`SELECT platform FROM accounts WHERE id = $1 AND user_id = $2`, [i.accountId, userId]);
+  if (!acc) throw new UserError("Connect an account first.");
+  const kind = i.reply ? "reply" : "post", content = checkText(i.content, acc.platform, kind), when = checkTime(i.when), options = checkOptions(i.options);
+  if (i.mediaId && !(await getMedia(i.mediaId, userId))) throw new UserError("That photo or video was not found.");
+  if (!(await withinLimit(`draft:${userId}`, 100, 86400))) throw new UserError("You have made a lot of drafts today. Please try tomorrow.");
+  const id = newId("post");
+  await q(`INSERT INTO posts (id, user_id, account_id, content, scheduled_at, source, options, media_id, kind, target_id, target_text) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11)`,
+    [id, userId, i.accountId, content, when, i.source, JSON.stringify(options), i.mediaId ?? null, kind, i.reply?.id ?? null, i.reply ? `${i.reply.author}: ${i.reply.text}`.slice(0, 1000) : null]);
+  return getPost(userId, id);
+}
+/** Any edit sends the post back to "waiting", which cancels an earlier approval. */
+export async function editPost(userId: string, id: string, i: { content?: string; when?: string | null; options?: Options; mediaId?: string | null }) {
+  const p = await getPost(userId, id);
+  if (i.mediaId && !(await getMedia(i.mediaId, userId))) throw new UserError("That photo or video was not found.");
+  const rows = await q(
+    `UPDATE posts SET content = $3, scheduled_at = $4, options = $5::jsonb, media_id = $6, status = 'waiting', error = NULL, version = version + 1, updated_at = now()
+     WHERE id = $1 AND user_id = $2 AND version = $7 AND status IN ('waiting','scheduled','failed') RETURNING id`,
+    [id, userId, i.content === undefined ? p.content : checkText(i.content, p.platform, p.kind), i.when !== undefined ? checkTime(i.when) : p.scheduled_at && +new Date(p.scheduled_at) > Date.now() ? p.scheduled_at : null, // a time that has passed no longer counts
+      JSON.stringify(i.options ? checkOptions({ ...p.options, ...i.options }) : p.options), i.mediaId === undefined ? p.media_id : i.mediaId, p.version]);
+  if (!rows.length) throw new UserError("This post can no longer be changed.");
+  return getPost(userId, id);
+}
+export async function cancelPost(userId: string, id: string) {
+  const rows = await q(`UPDATE posts SET status = 'cancelled', version = version + 1, updated_at = now()
+     WHERE id = $1 AND user_id = $2 AND status IN ('waiting','scheduled','failed') RETURNING id`, [id, userId]);
+  if (!rows.length) throw new UserError("This post can no longer be cancelled.");
+}
+
+/** Called ONLY from the website, never from an AI tool. The version must match what the person saw on screen. */
+export async function approvePost(userId: string, id: string, version: number) {
+  if (postingPaused()) throw new UserError("Posting is paused for everyone right now. Please try later.");
+  const p = await getPost(userId, id);
+  const changed = "This post changed since you opened it. Please check it again.";
+  if (p.status !== "waiting" || p.version !== version) throw new UserError(changed);
+  const problem = await missing(p);
+  if (problem) throw new UserError(problem);
+  await context(userId, p.account_id); // tells them now, not later, if the account needs reconnecting
+  if (!(await withinLimit(`post:${userId}`, DAILY_POST_LIMIT, 86400))) throw new UserError(msg("You reached today's limit of {n} posts.", { n: DAILY_POST_LIMIT }));
+  const rows = await q(`UPDATE posts SET status = 'scheduled', scheduled_at = CASE WHEN scheduled_at > now() THEN scheduled_at ELSE now() END, updated_at = now()
+     WHERE id = $1 AND user_id = $2 AND version = $3 AND status = 'waiting' RETURNING id`, [id, userId, version]);
+  if (!rows.length) throw new UserError(changed);
+  await setAlarm().catch(() => console.error("alarm not saved"));
+}
+
+/** Takes one due post at a time in a single step, so two workers can never publish it twice. */
+export async function publishDue(onlyId?: string) {
+  await loadSettings();
+  let done = 0;
+  // A post stuck mid-publish may already be live, so ask the person instead of retrying.
+  await q(`UPDATE posts SET status = 'check', error = 'We could not confirm this went out. Check the account before posting again.', updated_at = now()
+           WHERE status = 'publishing' AND updated_at < now() - interval '30 minutes'`);
+  while (!postingPaused() && done < 20) {
+    const [due] = await q<{ id: string }>(
+      `UPDATE posts SET status = 'publishing', updated_at = now()
+       WHERE id = (SELECT id FROM posts WHERE status = 'scheduled' AND scheduled_at <= now() AND ($1::text IS NULL OR id = $1)
+                   ORDER BY scheduled_at LIMIT 1 FOR UPDATE SKIP LOCKED) AND status = 'scheduled' RETURNING id`, [onlyId ?? null]);
+    if (!due) break;
+    done++;
+    const [p] = await q<Post>(`${SELECT} WHERE p.id = $1`, [due.id]);
+    if (!p) continue;
+    let url: string | undefined;
+    try {
+      const problem = await missing(p);
+      if (problem) throw new PublishError(problem, true);
+      if (p.platform === "youtube" && p.kind === "post" && !(await withinLimit("youtube-uploads", 95, 86400)))
+        throw new PublishError("Too many people are uploading to YouTube today. Please try again tomorrow.", true);
+      const spec = platform(p.platform)!, media = await getMedia(p.media_id, p.user_id);
+      await using(p.user_id, p.account_id, async (c) => {
+        if (p.kind === "reply") await spec.reply!(p.target_id!, p.content, c);
+        else url = (await spec.publish!({ id: p.id, text: p.content, options: p.options, media }, c)).url;
+      });
+    } catch (e) {
+      const known = e instanceof PublishError;
+      if (!known) console.error("publish failed", p.platform, e instanceof Error ? e.name : "error");
+      await q(`UPDATE posts SET status = $2, error = $3, updated_at = now() WHERE id = $1`,
+        [p.id, known && e.certain ? "failed" : "check", known ? e.message : "Something went wrong. Check the account before posting again."]);
+      continue;
+    }
+    await q(`UPDATE posts SET status = 'published', external_url = $2, published_at = now(), error = NULL, updated_at = now() WHERE id = $1`, [p.id, url ?? null]);
+  }
+  return done;
+}
+
+export async function listComments(userId: string, accountId: string) {
+  return using(userId, accountId, async (c) => {
+    const read = platform(c.account.platform)?.comments;
+    if (!read) throw new UserError(msg("{p} does not let apps read comments here.", { p: platform(c.account.platform)?.name ?? "" }));
+    return read(c);
+  });
+}
+/** Looks the comment up again, so the person always sees the real comment they are answering. */
+export async function draftReply(userId: string, accountId: string, commentId: string, text: string, source: string) {
+  const comment = (await listComments(userId, accountId)).find((c) => c.id === commentId);
+  if (!comment) throw new UserError("That comment was not found.");
+  if (!text.trim()) throw new UserError("Write something first.");
+  return createPost(userId, { accountId, content: text, source, reply: comment });
+}

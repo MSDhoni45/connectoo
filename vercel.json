@@ -1,0 +1,10 @@
+{
+  "framework": "nextjs",
+  "installCommand": "node scripts/get-code.mjs && npm ci",
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "* * * * *"
+    }
+  ]
+}

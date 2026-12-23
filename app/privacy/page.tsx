@@ -1,0 +1,12 @@
+import { Shell } from "@/components/shell";
+import { APP_NAME, env } from "@/lib/config";
+import { loadSettings } from "@/lib/settings";
+export default async function Page() { await loadSettings(); return <Shell><article className="legal"><h1>Privacy policy</h1>
+  <p className="draft">Draft. Have this checked by a legal professional before opening to the public.</p>
+  <p>{APP_NAME} is run by {env("LEGAL_NAME") || "[owner name coming soon]"}. Questions: {env("CONTACT_EMAIL") || "[contact email coming soon]"}.</p>
+  <h2>What we keep</h2><ul><li>Your username, or your email address if you sign in with it. Passwords are stored only as a one-way hash.</li><li>Your language choice.</li><li>The name and ID of each account you connect, and an encrypted key that lets us act for you.</li><li>Drafts, scheduled posts, replies and post history.</li><li>Photos and videos you upload. They are deleted within about a week after the post is finished, or a day after upload if unused.</li></ul>
+  <h2>How we use it</h2><p>Only to show your accounts, send what you approve, show comments and show your Calendly meetings. We do not sell it, show ads or track you. We use only the cookies needed for signing in and connecting.</p>
+  <h2>Who receives it</h2><p>The platform you choose to post to, the companies that host this service and send its sign-in emails, and any AI app you connect. An AI app you allow can see your accounts, posts, comments and Calendly meetings. Its own privacy policy then applies.</p>
+  <h2>YouTube and Google</h2><p>{APP_NAME} uses YouTube API Services. By using it with YouTube you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> applies. You can remove our access at any time in your <a href="https://security.google.com/settings/security/permissions">Google security settings</a>. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+  <h2>Removing your data</h2><p>Disconnect an account to delete its key at once, along with its drafts and history here. See <a href="/data-deletion">Delete your data</a> to remove everything. Posts already published stay on the platform until you delete them there.</p>
+</article></Shell>; }
