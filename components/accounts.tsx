@@ -5,7 +5,7 @@ import { ConnectButton } from "@/components/ui";
 import { MAX_PER_PLATFORM, type Account } from "@/lib/accounts";
 import { BRIDGE, bridgeOn } from "@/lib/adapters/bridge";
 import type { Adapter } from "@/lib/adapters/types";
-import { canConnect, viaBridge } from "@/lib/bridge";
+import { openFor, viaBridge } from "@/lib/bridge";
 import { getT } from "@/lib/i18n";
 import { platform, PLATFORMS } from "@/lib/platforms";
 import { hasOwner } from "@/lib/settings";
@@ -13,7 +13,7 @@ import { hasOwner } from "@/lib/settings";
 export async function AccountLists({ accounts, user }: { accounts: Account[]; user: { id: string; is_owner: boolean } }) {
   const t = await getT(), count = (id: string) => accounts.filter((a) => a.platform === id).length, owned = user.is_owner || (await hasOwner());
   const button = (p: Adapter, label: string) => <ConnectButton platform={p.id} name={t(p.name)} label={label} servers={p.servers} form={p.form && { help: p.form.help, open: p.form.open, openLabel: p.form.openLabel, fields: p.form.fields }} />;
-  const mine = PLATFORMS.flatMap((p) => accounts.filter((a) => a.platform === p.id)), can = (p: Adapter) => canConnect(p.id, user), room = (p: Adapter) => count(p.id) < (p.id === "demo" ? 1 : MAX_PER_PLATFORM);
+  const mine = PLATFORMS.flatMap((p) => accounts.filter((a) => a.platform === p.id)), open = await openFor(user), can = (p: Adapter) => open(p.id), room = (p: Adapter) => count(p.id) < (p.id === "demo" ? 1 : MAX_PER_PLATFORM);
   const add = PLATFORMS.filter((p) => can(p) && room(p)), soon = PLATFORMS.filter((p) => !can(p) && !count(p.id)), oneKey = soon.filter((p) => p.id in BRIDGE), rest = soon.filter((p) => user.is_owner ? bridgeOn() || !(p.id in BRIDGE) : true);
   return <>{mine.length > 0 && <section><ul className="group rows accounts">{mine.map((a) => { const p = platform(a.platform, a.external_id)!, ending = a.expires_at && !(p.tokens?.refresh && (p.tokens.own || a.refresh_enc)) && +new Date(a.expires_at) < Date.now() + 7 * 86400_000;
       return <li key={a.id}><Mark id={p.id} /><div className="name"><strong>{a.handle}</strong><span>{t(p.name)}</span>{(a.reconnect || ending) && <span className="warn">{t(a.reconnect ? "Please connect again" : "Connect again soon")}</span>}</div>

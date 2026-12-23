@@ -1,7 +1,7 @@
 import { beginOAuth, listAccounts, saveAccount, type Account } from "./accounts";
 import { BRIDGE, bridgeForAll, bridgeOn, isVia, linked, profiles, up, viaId, viaOf, type Profile } from "./adapters/bridge";
 import { newId } from "./auth";
-import { APP_URL } from "./config";
+import { APP_URL, env, mockApi } from "./config";
 import { at } from "./http";
 import { q } from "./db";
 import { msg, UserError } from "./errors";
@@ -11,7 +11,21 @@ type Person = { id: string; is_owner: boolean };
 /** A platform's own keys always win. Without them, the one key is used, for the owner only unless they chose everyone. */
 export const viaBridge = (id: string, u: Person) => bridgeOn() && id in BRIDGE && !platform(id)!.ready() && (u.is_owner || bridgeForAll());
 export const canConnect = (id: string, u: Person) => platform(id)!.ready() || viaBridge(id, u);
-export const openToAll = (id: string) => platform(id)!.ready() || (bridgeForAll() && id in BRIDGE);
+let seen: { at: number; key: string; list: Profile[]; limit: number } | null = null;
+/** The plan's places, asked for once a minute at most. If the answer does not come, treat it as full. */
+async function places() {
+  const key = env("UPLOADPOST_API_KEY");
+  if (!seen || seen.key !== key || Date.now() - seen.at > (mockApi() ? 0 : 60_000)) { const r = await profiles().catch(() => ({ list: [], limit: 0 })); seen = { at: Date.now(), key, list: r.list, limit: r.limit }; }
+  return seen;
+}
+/** Nobody should see a Connect button that cannot work, so it only shows while there is a place for this person. */
+export async function openFor(u: Person | null) {
+  const own = (id: string) => platform(id)!.ready();
+  if (!bridgeOn() || (!u?.is_owner && !bridgeForAll())) return own;
+  if (u?.is_owner) return (id: string) => canConnect(id, u);
+  const { list, limit } = await places(), have = u ? (await listAccounts(u.id)).filter((a) => isVia(a.external_id)) : [], ps = u ? await allowed(u, list) : [];
+  return (id: string) => own(id) || (id in BRIDGE && (list.length < limit || ps.some((p) => !have.some((a) => a.platform === id && !a.reconnect && viaOf(a.external_id!).user === p.username))));
+}
 /** Profiles Connectoo made belong to the person they were made for. The rest are the owner's own. */
 async function allowed(u: Person, list: Profile[]) {
   const made = new Map((await q<{ name: string; user_id: string }>(`SELECT * FROM bridge_profiles`)).map((r) => [r.name, r.user_id]));

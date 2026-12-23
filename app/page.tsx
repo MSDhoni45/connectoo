@@ -7,7 +7,7 @@ import { SignIn } from "@/components/ui";
 import type { Adapter } from "@/lib/adapters/types";
 import { googleReady } from "@/lib/adapters/google";
 import { currentUser, safeNext } from "@/lib/auth";
-import { openToAll } from "@/lib/bridge";
+import { openFor } from "@/lib/bridge";
 import { getT } from "@/lib/i18n";
 import { PLATFORMS } from "@/lib/platforms";
 import { loadSettings } from "@/lib/settings";
@@ -15,7 +15,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
   const p = await searchParams, next = safeNext(p.next), t = await getT();
   if (await currentUser()) redirect(next);
   await loadSettings();
-  const all = PLATFORMS.filter((x) => x.id !== "demo");
+  const open = await openFor(null), all = PLATFORMS.filter((x) => x.id !== "demo");
   const verbs = (x: Adapter) => [x.post && ["post", "Post"], x.acts?.like && ["like", "Like"], x.acts?.comment && ["comment", "Comment"], x.acts?.share && ["share", "Share"], x.comments && ["comment", "Answer comments"], x.stats && ["insights", "Insights"]].filter(Boolean) as [IconName, string][];
   const list = (title: string, xs: Adapter[], open = false) => xs.length > 0 && <div><h3 className="cap">{t(title)}</h3><ul className="group rows">{xs.map((x) => <li key={x.id}><Mark id={x.id} /><div className="name"><strong>{x.name}</strong><span className="verbs">{verbs(x).map(([icon, label]) => <span key={label}><Icon name={icon} />{t(label)}</span>)}{!x.post && <span><Icon name="calendar" />{t(x.note)}</span>}</span></div>{open && <a className="btn small quiet" href="/?next=/accounts#join" aria-label={`${t("Connect")} ${x.name}`}>{t("Connect")}</a>}</li>)}</ul></div>;
   return <Shell landing>
@@ -35,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       <article><h3>{t("Answer everyone")}</h3><p>{t("Read comments from your accounts in one inbox and reply without switching apps.")}</p></article>
       <article><h3>{t("See what works")}</h3><p>{t("Likes, comments and shares for each post, and your best time to post.")}</p></article></div></section>
     <section className="where"><h2>{t("Your platforms")}</h2><p className="lead">{t("Every platform sets its own rules for apps. We offer only what they allow.")}</p>
-      <div className="lists">{list("Connect today", all.filter((x) => openToAll(x.id)), true)}{list("Coming soon", all.filter((x) => !openToAll(x.id)))}</div></section>
+      <div className="lists">{list("Connect today", all.filter((x) => open(x.id)), true)}{list("Coming soon", all.filter((x) => !open(x.id)))}</div></section>
     <section className="join"><h2>{t("Start in a minute")}</h2><p className="lead">{t("All you need is your email.")}</p><a className="btn" href="#join">{t("Start free")}</a></section>
   </Shell>;
 }
