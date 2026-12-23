@@ -4,7 +4,9 @@ import { join, resolve } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { newId } from "./auth";
-import { BLOB, MEDIA_DIR, MEDIA_IN_DB, VIDEO_MB } from "./config";
+import { BLOB, MEDIA_DIR, MEDIA_IN_DB, mockApi, VIDEO_MB } from "./config";
+import { at } from "./http";
+import { goodLink, openPublic } from "./public-file";
 import { q, withinLimit } from "./db";
 import { msg, UserError } from "./errors";
 
@@ -95,6 +97,21 @@ export async function saveMedia(userId: string, body: ReadableStream<Uint8Array>
     if (MEDIA_IN_DB) await q(`INSERT INTO media_files VALUES ($1,$2)`, [id, await readFile(path)]).catch(async (e) => { await q(`DELETE FROM media WHERE id = $1`, [id]); throw e; });
     return { id, mime, size };
   } catch (e) { await rm(path, { force: true }); throw e; }
+}
+/** Fetches a photo or video from a web link, for AI apps, which cannot upload files here. */
+export async function mediaFromLink(userId: string, url: string) {
+  const bad = new UserError("That link does not lead to a photo or video we can use. Give a direct https link to a JPEG, PNG or MP4 file.");
+  if (!goodLink(url)) throw bad;
+  if (BLOB) throw new UserError("Please add the photo or video on the website.");
+  if (!(await withinLimit(`link:${userId}`, 60, 3600))) throw new UserError("You have uploaded a lot today. Please try tomorrow.");
+  let body: Readable;
+  try { body = mockApi() ? Readable.fromWeb((await fetch(at(url), { redirect: "error" })).body as any) : await openPublic(url); } catch { throw bad; }
+  const chunks: Buffer[] = []; let size = 0;
+  try { for await (const c of body) { size += c.length; if (size > VIDEO_MAX) throw new UserError(TOO_BIG); chunks.push(c); } } catch (e) { body.destroy(); throw e instanceof UserError ? e : bad; }
+  let file: Buffer = Buffer.concat(chunks);
+  const png = file.subarray(1, 4).toString("latin1") === "PNG", webp = file.toString("latin1", 8, 12) === "WEBP";
+  if (png || webp) try { file = await (await import("sharp")).default(file, { limitInputPixels: 40_000_000 }).rotate().flatten({ background: "#fff" }).jpeg({ quality: 90 }).toBuffer(); } catch { throw bad; }
+  return saveMedia(userId, new Response(new Uint8Array(file)).body!);
 }
 export async function getMedia(id: string | null, userId?: string) {
   if (!id) return null;

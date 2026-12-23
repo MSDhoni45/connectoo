@@ -422,5 +422,17 @@
 "Welcome back": "फिर से स्वागत है",
 "Choose a password": "एक पासवर्ड चुनें",
 "At least 10 characters.": "कम से कम 10 अक्षर।",
-"New passwords cannot be sent by email yet.": "नया पासवर्ड अभी ईमेल से नहीं भेजा जा सकता।"
+"New passwords cannot be sent by email yet.": "नया पासवर्ड अभी ईमेल से नहीं भेजा जा सकता।",
+"Everything except followers covers about the last 30 days.": "फ़ॉलोअर को छोड़कर बाकी आँकड़े लगभग पिछले 30 दिनों के हैं।",
+"Nothing was connected.": "कुछ भी कनेक्ट नहीं हुआ।",
+"There is no free place for another {p} account right now.": "अभी एक और {p} अकाउंट के लिए जगह खाली नहीं है।",
+"This connection is not working right now. The owner of this site needs to check it.": "यह कनेक्शन अभी काम नहीं कर रहा। इस साइट के मालिक को इसे देखना होगा।",
+"The posts included for this month are used up. They start again on {date}.": "इस महीने की पोस्ट पूरी हो गई हैं। ये {date} से फिर शुरू होंगी।",
+"Your profile and company pages": "आपकी प्रोफ़ाइल और कंपनी पेज",
+"Are you the owner of this site?": "क्या आप इस साइट के मालिक हैं?",
+"Finish the setup so Instagram, LinkedIn, YouTube and the others can be connected.": "सेटअप पूरा करें ताकि Instagram, LinkedIn, YouTube और बाकी को कनेक्ट किया जा सके।",
+"Finish setup": "सेटअप पूरा करें",
+"Not open yet": "अभी शुरू नहीं हुए",
+"Followers": "फ़ॉलोअर",
+"People reached": "लोगों तक पहुँच"
 }

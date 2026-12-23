@@ -26,16 +26,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
     {list.map((p) => <article className="group ask" id={p.id} key={p.id}>
       <div className="who"><Mark id={p.platform} /><div className="name"><strong>{DID[p.kind] ? t(DID[p.kind]) : p.handle}</strong><span>{DID[p.kind] && <>{p.handle}<br /></>}{t("Written by {name}", { name: p.source === "you" ? t("you") : p.source })}{p.timed && <><br /><LocalTime iso={new Date(p.scheduled_at!).toISOString()} /></>}</span></div></div>
       {p.target_text && <p className="quote">{p.options.link ? <a href={p.options.link} target="_blank" rel="noreferrer">{p.target_text}</a> : p.target_text}</p>}
-      <Approval key={p.version} id={p.id} version={p.version} content={p.content} mine={p.source === "you"} timed={p.timed} when={p.timed ? new Date(p.scheduled_at!).toISOString() : ""} kind={p.kind} spec={spec(p.account_id, p.platform, p.handle)} problem={p.problem} options={{ ...p.options, media: p.media_id }} />
+      <Approval key={p.version} id={p.id} version={p.version} content={p.content} mine={p.source === "you"} timed={p.timed} when={p.timed ? new Date(p.scheduled_at!).toISOString() : ""} kind={p.kind} spec={spec(p.account_id, p.platform, p.handle, p.via)} problem={p.problem} options={{ ...p.options, media: p.media_id }} />
     </article>)}</section>;
   return <Shell at="app">{moving && <KeepFresh />}
     {!accounts.length ? <div className="column"><h1>{t("Welcome! Let's connect your first account.")}</h1>{problem && <p className="alert" role="alert">{t(String(problem).slice(0, 200))}</p>}
-      <p className="lead">{t("Press Connect beside an account. To look around first, use the practice account.")}</p><AccountLists accounts={accounts} owner={user.is_owner} /></div>
+      <p className="lead">{t("Press Connect beside an account. To look around first, use the practice account.")}</p><AccountLists accounts={accounts} user={user} /></div>
     : <><h1>{t("Create")}</h1>{problem && <p className="alert" role="alert">{t(String(problem).slice(0, 200))}</p>}
       <div className={posts.length ? "desk" : "column"}>
         {waiting.length > 0 && <div className="yours">{ask("Waiting for your yes", waiting.filter((p) => p.source !== "you"))}{ask("Drafts", waiting.filter((p) => p.source === "you"))}</div>}
-        <div className="write">{usable.length > 0 ? <><Studio key={usable.map((a) => a.id).join() + (old?.id ?? "") + day} accounts={usable.map((a) => spec(a.id, a.platform, a.handle))} saved={saved} start={{ content: old?.content ?? "", local: day }} />
-          <p className="fine"><Link href="/ai">{t("Or let your AI write it")}</Link></p></> : <AccountLists accounts={accounts} owner={user.is_owner} />}</div>
+        <div className="write">{usable.length > 0 ? <><Studio key={usable.map((a) => a.id).join() + (old?.id ?? "") + day} accounts={usable.map((a) => spec(a.id, a.platform, a.handle, a.external_id))} saved={saved} start={{ content: old?.content ?? "", local: day }} />
+          <p className="fine"><Link href="/ai">{t("Or let your AI write it")}</Link></p></> : <AccountLists accounts={accounts} user={user} />}</div>
         {rest.length > 0 && <section className="sent-list"><h2 className="cap">{t("Your posts")}</h2><ul className="group rows posts">
           {rest.map((p) => { const at = p.published_at ?? (p.status === "scheduled" ? p.scheduled_at : null);
             return <li key={p.id} id={p.id}><Mark id={p.platform} /><div className="name">{p.target_text && <p className="quote">{p.options.link ? <a href={p.options.link} target="_blank" rel="noreferrer">{p.target_text.replace("https://www.", "")}</a> : p.target_text}</p>}<p className="content">{p.options.title && <strong>{p.options.title}<br /></strong>}{p.content}</p>

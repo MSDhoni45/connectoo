@@ -422,5 +422,17 @@
 "Welcome back": "مرحبًا بعودتك",
 "Choose a password": "اختر كلمة مرور",
 "At least 10 characters.": "10 أحرف على الأقل.",
-"New passwords cannot be sent by email yet.": "لا يمكننا إرسال كلمات مرور جديدة بالبريد الإلكتروني بعد."
+"New passwords cannot be sent by email yet.": "لا يمكننا إرسال كلمات مرور جديدة بالبريد الإلكتروني بعد.",
+"Everything except followers covers about the last 30 days.": "كل الأرقام، ما عدا المتابعين، تخص آخر 30 يومًا تقريبًا.",
+"Nothing was connected.": "لم يتم ربط أي شيء.",
+"There is no free place for another {p} account right now.": "لا يوجد مكان متاح لحساب {p} آخر الآن.",
+"This connection is not working right now. The owner of this site needs to check it.": "هذا الاتصال لا يعمل الآن. على مالك هذا الموقع التحقق منه.",
+"The posts included for this month are used up. They start again on {date}.": "انتهت المنشورات المتاحة لهذا الشهر. ستبدأ من جديد في {date}.",
+"Your profile and company pages": "ملفك الشخصي وصفحات شركتك",
+"Are you the owner of this site?": "هل أنت مالك هذا الموقع؟",
+"Finish the setup so Instagram, LinkedIn, YouTube and the others can be connected.": "أكمل الإعداد ليصبح ربط Instagram وLinkedIn وYouTube وغيرها ممكنًا.",
+"Finish setup": "إكمال الإعداد",
+"Not open yet": "غير متاحة بعد",
+"Followers": "المتابعون",
+"People reached": "الأشخاص الذين وصلت إليهم"
 }

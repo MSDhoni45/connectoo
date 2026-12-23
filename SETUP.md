@@ -45,6 +45,23 @@ Do this before you ask Google and Meta for approval, because they check the addr
 
 **Bluesky, Mastodon, Telegram and Discord need no keys.** They work as soon as the site is online. The steps below are only for the other platforms.
 
+## The quickest start: one key for seven platforms
+
+Upload-Post already has approved apps for Instagram, LinkedIn, Facebook, YouTube, Threads, X and Pinterest. With one key, their Connect buttons open the platform's real sign-in page and come back to Connectoo.
+
+1. Open https://app.upload-post.com/api-keys, sign in and press **Generate New API Key**. Leave the allowed IP list empty, because a free Render site has no fixed address.
+2. On the owner page, open **One key for seven platforms**, paste the key and press **Save**. Accounts already connected at Upload-Post appear by themselves.
+
+What to know:
+
+- By default only the owner can use the key. **Everyone who signs up** needs an Upload-Post plan that allows your own customers to connect. Each person uses one of its profiles, and all posts count towards its monthly number. Check their terms first.
+- Connectoo never goes past the plan's profiles or posts, and it never asks other people for an Upload-Post key.
+- Upload-Post receives the posts and holds the permissions for these accounts. The privacy page says so once the key is saved.
+- X posts cannot contain links this way. TikTok is not included, because their free plan does not allow it.
+- When you save a platform's own keys below, new accounts use those instead. Accounts already connected keep working.
+
+The steps below are for a site that is free for everyone, using your own apps.
+
 ## 2. Google: sign-in and YouTube
 
 1. Open https://console.cloud.google.com and create a project.

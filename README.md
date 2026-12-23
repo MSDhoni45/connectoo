@@ -48,6 +48,10 @@ To add it to Claude Code: `claude mcp add --transport http connectoo http://loca
 
 To connect real accounts and put it online, follow [SETUP.md](SETUP.md).
 
+## What your AI app can do
+
+After you add the link and press Allow, your AI app can read your accounts, followers, reach, views, newest posts, results and comments. It can write posts with photos or a video from a web link, plan them, and prepare replies, likes, comments and shares where the platform allows it. **Nothing goes out until you approve it on the website.**
+
 ## Good to know
 
 - Each person can publish 50 posts a day.

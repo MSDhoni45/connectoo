@@ -3,6 +3,7 @@ import { Shell } from "@/components/shell";
 import { CopyBox, KeysForm, OwnerForm, TestEmail } from "@/components/ui";
 import { callbackUrl } from "@/lib/accounts";
 import { requireUser } from "@/lib/auth";
+import { profiles, usage } from "@/lib/adapters/bridge";
 import { APP_URL, env } from "@/lib/config";
 import { mailReady } from "@/lib/email";
 import { platform } from "@/lib/platforms";
@@ -23,7 +24,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
     { id: "calendly", name: "Calendly", prefix: "CALENDLY", open: "https://developer.calendly.com", callbacks: ["calendly"], steps: ["Create a Production OAuth app with the address below.", "Choose the scopes users:read, event_types:read, scheduled_events:read and scheduling_links:write.", "Copy the secret straight away. Calendly shows it once."] },
     { id: "x", name: "X (costs you money)", prefix: "X", open: "https://console.x.com", callbacks: ["x"], steps: ["X charges you about $0.015 for each post anyone makes. Set a spending limit there first, and turn off auto-recharge.", "Create an app with user authentication as a Web App, with read and write access and the address below."], extra: [{ key: "X_MONTHLY_POSTS", label: "Most posts in 30 days, for everyone together", value: env("X_MONTHLY_POSTS") || "200" }] },
   ];
-  return <Shell at="accounts"><div className="column"><h1>Owner setup</h1><p className="lead">Do one at a time. The moment you save its keys, that platform turns on for everyone.</p>
+  const plan = env("UPLOADPOST_API_KEY") ? await Promise.all([usage(), profiles()]).catch(() => null) : null;
+  return <Shell at="accounts"><div className="column"><h1>Owner setup</h1><p className="lead">Start with the one key. It is the quickest way to connect your own accounts.</p>
+    <details className="panel" open={open === "one" || !env("UPLOADPOST_API_KEY")}><summary><strong>One key for seven platforms</strong><span className="meta">{!env("UPLOADPOST_API_KEY") ? "Off" : plan ? "On" : "Not working"}</span></summary>
+      <p>Upload-Post already has approved apps for Instagram, LinkedIn, Facebook, YouTube, Threads, X and Pinterest. With your key, their Connect buttons open the real sign-in page and come back here.</p>
+      <ol className="can"><li>Open the API Keys page at Upload-Post and sign in.</li><li>Press “Generate New API Key” and copy it. Leave the list of allowed IP addresses empty.</li><li>Paste it below and press Save. Accounts you already connected there appear here by themselves.</li></ol><p><a href="https://app.upload-post.com/api-keys" target="_blank" rel="noreferrer">Open Upload-Post</a></p>
+      {plan && <ul className="can"><li>{plan[0].unlimited ? "Posts are not limited on your plan." : `${plan[0].used} of ${plan[0].limit} posts used. They start again on ${plan[0].resets}.`}</li><li>{plan[1].list.length} of {plan[1].limit} profiles used. Each profile holds one account per platform.</li></ul>}
+      <KeysForm saved={!!env("UPLOADPOST_API_KEY")} fields={[{ key: "UPLOADPOST_API_KEY", label: "Upload-Post API key", secret: true }, { key: "UPLOADPOST_FOR", label: "Who can connect with it?", choice: [["owner", "Only me"], ["everyone", "Everyone who signs up"]], value: env("UPLOADPOST_FOR") || "owner" }]} />
+      <p className="fine">Choose “Everyone” only with a plan that allows it. Each person then uses one of your profiles, and all posts count towards your plan. When you add a platform’s own keys below, new accounts use those instead.</p></details>
+    <h2 className="cap">Free for everyone, one platform at a time</h2><p className="fine">These use your own apps. The moment you save the keys, the platform turns on for everyone it is approved for.</p>
     <details className="panel" open={open === "email"}><summary><strong>Sign-in codes by email</strong><span className="meta">{mailReady() ? "On" : "Off"}</span></summary>
       <p>Turn this on first. People then type only their email, get a 6-digit code, and never need a password.</p>
       <ol className="can"><li>Make a free account at Brevo. The free plan sends about 300 emails a day.</li><li>There, open Senders and add your own email address. Click the link Brevo emails you.</li><li>Open SMTP and API, then API keys, and create a key. If Brevo offers to block unknown IP addresses, leave that off for API keys, because this server’s address changes.</li><li>Paste both here, save, and send yourself a test.</li></ol><p><a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noreferrer">Open Brevo</a></p>

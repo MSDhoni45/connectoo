@@ -43,6 +43,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS accounts_once ON accounts (user_id, platform, 
 CREATE TABLE IF NOT EXISTS saved (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE, kind text NOT NULL, name text NOT NULL, value jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS saved_mine ON saved (user_id, kind);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS bridge_profiles (name text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE);
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS insights jsonb, ADD COLUMN IF NOT EXISTS insights_at timestamptz;
 CREATE TABLE IF NOT EXISTS login_codes (hash text PRIMARY KEY, email text NOT NULL, code_hash text NOT NULL, next text NOT NULL, tries int NOT NULL DEFAULT 0, expires_at timestamptz NOT NULL);
 `;
 

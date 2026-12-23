@@ -422,5 +422,17 @@
 "Welcome back": "Selamat datang kembali",
 "Choose a password": "Pilih kata sandi",
 "At least 10 characters.": "Minimal 10 karakter.",
-"New passwords cannot be sent by email yet.": "Kata sandi baru belum bisa dikirim lewat email."
+"New passwords cannot be sent by email yet.": "Kata sandi baru belum bisa dikirim lewat email.",
+"Everything except followers covers about the last 30 days.": "Semua angka selain pengikut mencakup sekitar 30 hari terakhir.",
+"Nothing was connected.": "Tidak ada yang terhubung.",
+"There is no free place for another {p} account right now.": "Saat ini tidak ada tempat untuk akun {p} lain.",
+"This connection is not working right now. The owner of this site needs to check it.": "Koneksi ini sedang tidak berfungsi. Pemilik situs ini perlu memeriksanya.",
+"The posts included for this month are used up. They start again on {date}.": "Jatah postingan bulan ini sudah habis. Dimulai lagi pada {date}.",
+"Your profile and company pages": "Profil dan halaman perusahaan Anda",
+"Are you the owner of this site?": "Apakah Anda pemilik situs ini?",
+"Finish the setup so Instagram, LinkedIn, YouTube and the others can be connected.": "Selesaikan penyiapan agar Instagram, LinkedIn, YouTube, dan lainnya bisa dihubungkan.",
+"Finish setup": "Selesaikan penyiapan",
+"Not open yet": "Belum tersedia",
+"Followers": "Pengikut",
+"People reached": "Orang yang dijangkau"
 }

@@ -74,6 +74,11 @@ export const mastodon: Adapter = {
     comment: { max: 450, async run({ url }, text, c) { const s = await find(url, c); return { url: (await say(c, { status: text.includes(`@${s.account.acct}`) ? text : `@${s.account.acct} ${text}`, in_reply_to_id: s.id })).url }; } },
     share: { max: 0, async run({ url }, _, c) { const s = await find(url, c); await call(`${home(c.externalId)}/api/v1/statuses/${s.id}/reblog`, { method: "POST", token: c.token, final: true }); } },
   },
+  async insights({ token, externalId }) { return { followers: (await (await call(`${home(externalId)}/api/v1/accounts/verify_credentials`, { token })).json()).followers_count }; },
+  async recent({ token, externalId }) {
+    const r = await (await call(`${home(externalId)}/api/v1/accounts/${encodeURIComponent(externalId.split("/")[1])}/statuses?exclude_reblogs=true&exclude_replies=true&limit=20`, { token })).json();
+    return r.map((s: any) => ({ id: s.id, text: plain(s.content), link: s.url ?? undefined, at: s.created_at, likes: s.favourites_count, comments: s.replies_count }));
+  },
   async stats(refs, c) { const out: Record<string, object> = {};
     for (const r of refs.slice(0, 20)) { const s = await (await call(`${home(c.externalId)}/api/v1/statuses/${r}`, { token: c.token })).json(); out[r] = { likes: s.favourites_count, comments: s.replies_count, shares: s.reblogs_count }; } return out; },
 };

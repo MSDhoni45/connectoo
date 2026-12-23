@@ -422,5 +422,17 @@
 "Welcome back": "Hola de nuevo",
 "Choose a password": "Elige una contraseña",
 "At least 10 characters.": "Al menos 10 caracteres.",
-"New passwords cannot be sent by email yet.": "Todavía no podemos enviar contraseñas nuevas por correo."
+"New passwords cannot be sent by email yet.": "Todavía no podemos enviar contraseñas nuevas por correo.",
+"Everything except followers covers about the last 30 days.": "Todo, excepto los seguidores, corresponde a unos 30 días.",
+"Nothing was connected.": "No se conectó nada.",
+"There is no free place for another {p} account right now.": "Ahora mismo no queda sitio para otra cuenta de {p}.",
+"This connection is not working right now. The owner of this site needs to check it.": "Esta conexión no funciona ahora mismo. El dueño de este sitio tiene que revisarla.",
+"The posts included for this month are used up. They start again on {date}.": "Ya se usaron las publicaciones incluidas este mes. Vuelven a empezar el {date}.",
+"Your profile and company pages": "Tu perfil y tus páginas de empresa",
+"Are you the owner of this site?": "¿Eres el dueño de este sitio?",
+"Finish the setup so Instagram, LinkedIn, YouTube and the others can be connected.": "Termina la configuración para poder conectar Instagram, LinkedIn, YouTube y los demás.",
+"Finish setup": "Terminar la configuración",
+"Not open yet": "Aún no disponibles",
+"Followers": "Seguidores",
+"People reached": "Personas alcanzadas"
 }

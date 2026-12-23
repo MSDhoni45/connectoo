@@ -6,9 +6,11 @@ import { seal, unseal } from "./crypto";
 import { q } from "./db";
 import { msg, PublishError, UserError } from "./errors";
 import { platform } from "./platforms";
-import type { Ctx, Tokens } from "./adapters/types";
+import { isVia } from "./adapters/bridge";
+import { release, releaseAll } from "./bridge";
+import type { Ctx, Insights, Tokens } from "./adapters/types";
 
-export type Account = { id: string; user_id: string; platform: string; handle: string; reconnect: boolean; expires_at: Date | null; external_id: string | null; access_enc: string | null; refresh_enc: string | null };
+export type Account = { id: string; user_id: string; platform: string; handle: string; reconnect: boolean; expires_at: Date | null; external_id: string | null; access_enc: string | null; refresh_enc: string | null; insights: Insights | null; insights_at: Date | null };
 export const listAccounts = (userId: string) => q<Account>(`SELECT * FROM accounts WHERE user_id = $1 ORDER BY created_at`, [userId]);
 
 /* ---- The trip to a platform's own permission page and back ---- */
@@ -68,7 +70,7 @@ async function refreshAccount(a: Account): Promise<string> {
   }
   if (lock.access_enc !== a.access_enc && lock.access_enc) { await q(`UPDATE accounts SET locked_until = NULL WHERE id = $1`, [a.id]); return tokens(lock).access; }
   try {
-    const t = await platform(a.platform)!.tokens!.refresh!(tokens(lock));
+    const t = await platform(a.platform, a.external_id)!.tokens!.refresh!(tokens(lock));
     await q(`UPDATE accounts SET access_enc = $2, refresh_enc = $3, expires_at = $4, checked_at = now(), locked_until = NULL WHERE id = $1`,
       [a.id, seal(t.access, a.id), t.refresh ? seal(t.refresh, a.id) : null, expiry(t)]);
     return t.access;
@@ -78,7 +80,7 @@ async function refreshAccount(a: Account): Promise<string> {
     throw e;
   }
 }
-const canRefresh = (a: Account) => !!platform(a.platform)?.tokens?.refresh && (!!platform(a.platform)!.tokens!.own || !!a.refresh_enc);
+const canRefresh = (a: Account) => !!platform(a.platform, a.external_id)?.tokens?.refresh && (!!platform(a.platform, a.external_id)!.tokens!.own || !!a.refresh_enc);
 
 export async function context(userId: string, accountId: string): Promise<Ctx & { account: Account }> {
   const [a] = await q<Account>(`SELECT * FROM accounts WHERE id = $1 AND user_id = $2`, [accountId, userId]);
@@ -87,7 +89,7 @@ export async function context(userId: string, accountId: string): Promise<Ctx & 
   const left = a.expires_at ? +new Date(a.expires_at) - Date.now() : Infinity;
   if (a.reconnect || !a.access_enc) throw new PublishError("Please reconnect this account.", true, true);
   let token: string;
-  if (left < 5 * 60_000 && canRefresh(a) && !(platform(a.platform)!.tokens!.own && left <= 0)) token = await refreshAccount(a);
+  if (left < 5 * 60_000 && canRefresh(a) && !(platform(a.platform, a.external_id)!.tokens!.own && left <= 0)) token = await refreshAccount(a);
   else if (left <= 0) { await markReconnect(a.id); throw new PublishError("Please reconnect this account.", true, true); }
   else token = tokens(a).access;
   return { token, externalId: a.external_id!, account: a };
@@ -98,18 +100,19 @@ export async function using<T>(userId: string, accountId: string, fn: (c: Ctx & 
   try { return await fn(c); } catch (e) { if (e instanceof PublishError && e.reconnect) await markReconnect(accountId); throw e; }
 }
 async function revoke(a: Account) {
-  try { if (a.access_enc) await platform(a.platform)?.tokens?.revoke?.(tokens(a), a.external_id ?? ""); } catch { console.error("revoke failed", a.platform); }
+  try { if (isVia(a.external_id)) await release(a); else if (a.access_enc) await platform(a.platform, a.external_id)?.tokens?.revoke?.(tokens(a), a.external_id ?? ""); } catch { console.error("revoke failed", a.platform); }
 }
 export async function disconnect(userId: string, accountId: string) {
   const [a] = await q<Account>(`SELECT * FROM accounts WHERE id = $1 AND user_id = $2`, [accountId, userId]);
   if (!a) return;
   // Google cancels everything a person allowed at once, so wait until their last channel here is disconnected.
-  const shared = platform(a.platform)?.tokens?.shared && (await listAccounts(userId)).some((x) => x.id !== a.id && x.platform === a.platform && !x.reconnect);
+  const shared = platform(a.platform, a.external_id)?.tokens?.shared && (await listAccounts(userId)).some((x) => x.id !== a.id && x.platform === a.platform && !x.reconnect);
   if (!shared) await revoke(a);
   await q(`DELETE FROM accounts WHERE id = $1`, [a.id]);
 }
 export async function deleteUser(userId: string) {
   await Promise.all((await listAccounts(userId)).map(revoke));
+  await releaseAll(userId);
   await q(`DELETE FROM users WHERE id = $1`, [userId]);
 }
 /** Keeps long-lived keys fresh, and notices within a week if someone withdrew permission. */

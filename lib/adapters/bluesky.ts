@@ -68,6 +68,11 @@ export const bluesky: Adapter = {
     comment: { max: 300, async run({ id }, text, c) { return { url: link((await answer(id, text, c)).uri, c.externalId) }; } },
     share: { max: 0, async run({ id }, _, c) { const p = await find(id, c.token); await record("app.bsky.feed.repost", { subject: { uri: p.uri, cid: p.cid } }, c); } },
   },
+  async insights({ token, externalId }) { return { followers: (await get("app.bsky.actor.getProfile", [["actor", externalId]], token)).followersCount }; },
+  async recent({ token, externalId }) {
+    const { feed } = await get("app.bsky.feed.getAuthorFeed", [["actor", externalId], ["filter", "posts_no_replies"], ["limit", "20"]], token);
+    return feed.filter((f: any) => !f.reason).map(({ post: p }: any) => ({ id: p.uri, text: p.record.text ?? "", link: link(p.uri, p.author.handle), at: p.indexedAt, likes: p.likeCount, comments: p.replyCount }));
+  },
   async stats(refs, { token }) {
     const { posts } = await get("app.bsky.feed.getPosts", refs.slice(0, 25).map((u) => ["uris", u]), token);
     return Object.fromEntries(posts.map((p: any) => [p.uri, { likes: p.likeCount, comments: p.replyCount, shares: (p.repostCount ?? 0) + (p.quoteCount ?? 0) }]));

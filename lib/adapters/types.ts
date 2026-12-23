@@ -2,6 +2,9 @@ import type { Act } from "../links";
 import type { Media } from "../media";
 export type Options = { title?: string; visibility?: "private" | "unlisted" | "public"; kids?: boolean; ai?: boolean; link?: string; /** more photos, after the first */ more?: string[]; first?: string; story?: boolean }
 export type Stats = { likes?: number; comments?: number; shares?: number; views?: number };
+/** Numbers for a whole account, as far as the platform shares them. Everything except followers covers about the last 30 days. */
+export type Insights = { followers?: number; reach?: number; views?: number; likes?: number; comments?: number; shares?: number; saves?: number };
+export type Recent = { id: string; text: string; link?: string; at?: string; type?: string; likes?: number; comments?: number };
 export type Tokens = { access: string; refresh?: string; expiresIn?: number };
 type Found = Tokens & { externalId: string; handle: string };
 export type Ctx = { token: string; externalId: string };
@@ -30,6 +33,9 @@ export type Adapter = {
   /** Adds the first comment under the person's own new post. */
   first?: (ref: string, text: string, c: Ctx) => Promise<void>;
   stats?: (refs: string[], c: Ctx) => Promise<Record<string, Stats>>;
+  insights?: (c: Ctx) => Promise<Insights | null>;
+  /** The newest posts on the account, wherever they were made. */
+  recent?: (c: Ctx) => Promise<Recent[]>;
   comments?: (c: Ctx) => Promise<Comment[]>;
   reply?: (commentId: string, text: string, c: Ctx) => Promise<void>;
   /** Hides a comment on the person's own post from everyone else. */

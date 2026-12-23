@@ -54,6 +54,11 @@ export const instagram: Adapter = {
     return { url: /^https:\/\/www\.instagram\.com\//.test(info.permalink) ? info.permalink : undefined, ref: done.id };
   },
   async first(ref, message, { token }) { await call(`${API}/${ref}/comments`, { token, final: true, json: { message } }); },
+  async insights({ token }) { return { followers: (await (await call(`${API}/me?fields=followers_count`, { token })).json()).followers_count }; },
+  async recent({ token }) {
+    const r = await (await call(`${API}/me/media?fields=id,caption,permalink,timestamp,media_type,like_count,comments_count&limit=20`, { token })).json();
+    return (r.data ?? []).map((m: any) => ({ id: m.id, text: m.caption ?? "", link: m.permalink, at: m.timestamp, type: m.media_type?.toLowerCase(), likes: m.like_count, comments: m.comments_count }));
+  },
   async stats(refs, { token }) { const out: Record<string, object> = {};
     for (const r of refs.slice(0, 15)) { const m = await (await call(`${API}/${r}?fields=like_count,comments_count`, { token })).json(); out[r] = { likes: m.like_count, comments: m.comments_count }; } return out; },
   async comments({ token }) {

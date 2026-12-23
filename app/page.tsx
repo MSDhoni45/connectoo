@@ -7,6 +7,7 @@ import { SignIn } from "@/components/ui";
 import type { Adapter } from "@/lib/adapters/types";
 import { googleReady } from "@/lib/adapters/google";
 import { currentUser, safeNext } from "@/lib/auth";
+import { openToAll } from "@/lib/bridge";
 import { getT } from "@/lib/i18n";
 import { PLATFORMS } from "@/lib/platforms";
 import { loadSettings } from "@/lib/settings";
@@ -34,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       <article><h3>{t("Answer everyone")}</h3><p>{t("Read comments from your accounts in one inbox and reply without switching apps.")}</p></article>
       <article><h3>{t("See what works")}</h3><p>{t("Likes, comments and shares for each post, and your best time to post.")}</p></article></div></section>
     <section className="where"><h2>{t("Your platforms")}</h2><p className="lead">{t("Every platform sets its own rules for apps. We offer only what they allow.")}</p>
-      <div className="lists">{list("Connect today", all.filter((x) => x.ready()), true)}{list("Coming soon", all.filter((x) => !x.ready()))}</div></section>
+      <div className="lists">{list("Connect today", all.filter((x) => openToAll(x.id)), true)}{list("Coming soon", all.filter((x) => !openToAll(x.id)))}</div></section>
     <section className="join"><h2>{t("Start in a minute")}</h2><p className="lead">{t("All you need is your email.")}</p><a className="btn" href="#join">{t("Start free")}</a></section>
   </Shell>;
 }

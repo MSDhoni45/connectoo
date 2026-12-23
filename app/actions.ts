@@ -11,6 +11,8 @@ import { addSaved, removeSaved } from "@/lib/saved";
 import { nextSlot, saveQueue } from "@/lib/queue";
 import { removeApp } from "@/lib/oauth";
 import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect, listAccounts, saveAccount } from "@/lib/accounts";
+import { bringIn, canConnect, startBridge, viaBridge } from "@/lib/bridge";
+import { usage } from "@/lib/adapters/bridge";
 import { googleLogin, googleReady } from "@/lib/adapters/google";
 import type { Options } from "@/lib/adapters/types";
 import { platform, type Post } from "@/lib/platforms";
@@ -54,7 +56,12 @@ export async function becomeOwner(_: State, f: FormData): Promise<State> {
 export async function saveKeys(_: State, f: FormData): Promise<State> {
   const u = await requireUser("/setup");
   if (!u.is_owner) return { error: "Only the owner can change this." };
-  const r = await guard(() => saveSettings(Object.fromEntries(FIELDS.filter((k) => f.has(k)).map((k) => [k, text(f, k).trim()])), text(f, "clear") === "yes")); revalidatePath("/setup"); return r;
+  const r = await guard(() => saveSettings(Object.fromEntries(FIELDS.filter((k) => f.has(k)).map((k) => [k, text(f, k).trim()])), text(f, "clear") === "yes")); revalidatePath("/setup");
+  if (r.error || !text(f, "UPLOADPOST_API_KEY")) return r;
+  // Try the key straight away, then add what is already connected there.
+  try { await usage(); } catch { await saveSettings({ UPLOADPOST_API_KEY: "" }, true); return { error: "Upload-Post did not accept that key. Copy it again, and leave the list of allowed IP addresses empty." }; }
+  const added = await guard(() => bringIn(u)); if (added.error) return added;
+  redirect("/accounts");
 }
 
 export async function testEmail(): Promise<State> {
@@ -68,7 +75,13 @@ export async function logout() { await signOut(); redirect("/"); }
 
 export async function connect(_: State, f: FormData): Promise<State> {
   const u = await requireUser(), id = text(f, "platform"), p = platform(id);
-  if (!p?.ready()) return { error: "That is not available yet." };
+  if (!p || !canConnect(id, u)) return { error: "That is not available yet." };
+  if (viaBridge(id, u)) {
+    if (!(await withinLimit(`connect:${u.id}`, 30, 3600))) return { error: "Too many tries. Please wait an hour." };
+    let to: string | null = null; const r = await guard(async () => { to = await startBridge(u, id); });
+    if (r.error || !to) return r;
+    redirect(to);
+  }
   if (!p.auth) { if (id === "demo") return guard(() => connectDemo(u.id));
     if (!(await withinLimit(`connect:${u.id}`, 30, 3600))) return { error: "Too many tries. Please wait an hour." };
     return guard(async () => saveAccount(u.id, id, await p.form!.connect(Object.fromEntries(p.form!.fields.map((x) => [x.key, text(f, x.key).trim().slice(0, 500)]))))); }

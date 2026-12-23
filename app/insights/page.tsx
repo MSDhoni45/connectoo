@@ -7,13 +7,16 @@ import { LocalTime } from "@/components/ui";
 import type { Stats } from "@/lib/adapters/types";
 import { requireUser } from "@/lib/auth";
 import { getLang, getT } from "@/lib/i18n";
-import { results, score } from "@/lib/stats";
+import { accountInsights, results, score } from "@/lib/stats";
+const WHOLE = [["followers", "Followers"], ["reach", "People reached"], ["views", "Views"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"]] as const;
 const KINDS: [keyof Stats, string][] = [["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["views", "Views"]];
 export const maxDuration = 120;
 export default async function Page() {
-  const user = await requireUser("/insights"), t = await getT(), lang = await getLang(), { rows, failed } = await results(user.id), n = (v: number) => v.toLocaleString(lang);
+  const user = await requireUser("/insights"), t = await getT(), lang = await getLang(), [{ rows, failed }, all] = await Promise.all([results(user.id), accountInsights(user.id)]), whole = all.filter((a) => WHOLE.some(([k]) => typeof a.insights?.[k] === "number")), n = (v: number) => v.toLocaleString(lang);
   const known = rows.filter((r) => r.stats), top = [...known].sort((a, b) => score(b.stats) - score(a.stats)).slice(0, 20);
   return <Shell at="insights"><div className="column"><h1>{t("Insights")}</h1>
+    {whole.length > 0 && <section><h2 className="cap">{t("Your accounts")}</h2>{whole.map((a) => <div className="group" key={a.id}><div className="who"><Mark id={a.platform} /><div className="name"><strong>{a.handle}</strong><span>{t(platform(a.platform)?.name ?? "")}</span></div></div>
+      <dl className="totals whole">{WHOLE.filter(([k]) => typeof a.insights![k] === "number").map(([k, label]) => <div key={k}><dt>{t(label)}</dt><dd>{n(a.insights![k]!)}</dd></div>)}</dl></div>)}<p className="fine">{t("Everything except followers covers about the last 30 days.")}</p></section>}
     {!known.length ? <div className="group blank"><h2>{t("Your results will show here")}</h2><p>{t("Post to Bluesky, Mastodon, Instagram, Threads or YouTube, then come back. Other platforms do not share these numbers with apps like this one.")}</p><Link className="btn" href="/app">{t("Write a post")}</Link></div> : <>
       <p className="lead">{t("Your posts from the last 90 days.")}</p>
       <dl className="group totals">{KINDS.map(([k, label]) => <div key={k}><dt>{t(label)}</dt><dd>{n(known.reduce((a, r) => a + (r.stats![k] ?? 0), 0))}</dd></div>)}</dl>
