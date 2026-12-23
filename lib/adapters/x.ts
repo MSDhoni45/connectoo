@@ -23,11 +23,11 @@ async function budget(externalId: string) {
 export const x: Adapter = {
   id: "x", name: "X", note: "Short posts, without links",
   ready: () => !!(env("X_CLIENT_ID") && env("X_CLIENT_SECRET")) && monthly() > 0,
-  post: { maxText: 280, media: "optional", accepts: ["image"] },
-  check(text, media) {
+  post: { maxText: 280, media: "optional", accepts: ["image"], photos: 4 },
+  check(text, files) {
     if (xLength(text) > 280) return "That is too long for X. Emoji and some letters count as two.";
     if (hasLink(text)) return "Posts to X cannot include links here, because X charges much more for them.";
-    if (media && media.size > 5 * 1024 ** 2) return "That photo is too big for X. It can be up to 5 MB.";
+    if (files.some((f) => f.size > 5 * 1024 ** 2)) return "That photo is too big for X. It can be up to 5 MB.";
     return null;
   },
   auth: {
@@ -37,15 +37,17 @@ export const x: Adapter = {
       const { data } = await (await call("https://api.x.com/2/users/me", { token: t.access })).json();
       return { ...t, externalId: data.id, handle: `@${data.username}` };
     },
+  },
+  tokens: {
     refresh: ({ refresh }) => token({ grant_type: "refresh_token", refresh_token: refresh! }),
     async revoke({ access, refresh }) { await call("https://api.x.com/2/oauth2/revoke", { headers: basic(), form: { token: refresh ?? access } }); },
   },
-  async publish({ text, options, media }, { token, externalId }) {
+  async publish({ text, options, files }, { token, externalId }) {
     const spend = await budget(externalId);
-    let id: string | undefined;
-    if (media) id = (await (await call("https://api.x.com/2/media/upload", { token, timeout: 120_000, json: { media: Buffer.from(await (await mediaBlob(media)).arrayBuffer()).toString("base64"), media_category: "tweet_image" } })).json()).data.id;
+    const ids: string[] = [];
+    for (const media of files) ids.push((await (await call("https://api.x.com/2/media/upload", { token, timeout: 120_000, json: { media: Buffer.from(await (await mediaBlob(media)).arrayBuffer()).toString("base64"), media_category: "tweet_image" } })).json()).data.id);
     await spend();
-    const { data } = await (await call("https://api.x.com/2/tweets", { token, final: true, json: { text, ...(id ? { media: { media_ids: [id] } } : {}), ...(options.ai && id ? { made_with_ai: true } : {}) } })).json();
+    const { data } = await (await call("https://api.x.com/2/tweets", { token, final: true, json: { text, ...(ids.length ? { media: { media_ids: ids } } : {}), ...(options.ai && ids.length ? { made_with_ai: true } : {}) } })).json();
     return { url: `https://x.com/i/status/${data.id}` };
   },
   // X no longer lets apps on its normal plans like posts, quote them, or answer people who did not mention you first.

@@ -34,9 +34,10 @@ export function VerifyForm({ token }: { token: string }) {
     <button className="btn" disabled={busy}>{t("Sign in")}</button><Err s={s} />{s.error && <a href="/">{t("Back to start")}</a>}</form>;
 }
 
-export type Spec = { id: string; platform: string; handle: string; max: number; acts: Partial<Record<Act, number>>; label: string; name: string; image: boolean; video: boolean; required: boolean; details: boolean };
+export type Spec = { id: string; platform: string; handle: string; max: number; photos: number; first: boolean; story: boolean; acts: Partial<Record<Act, number>>; name: string; label: string; image: boolean; video: boolean; required: boolean; details: boolean };
 const VIDEO_MB = 100;
-type Defaults = { title?: string; visibility?: string; kids?: boolean; ai?: boolean; media?: string | null };
+type Defaults = { title?: string; visibility?: string; kids?: boolean; ai?: boolean; media?: string | null; more?: string[]; first?: string; story?: boolean };
+const files = (o: Defaults) => (o.media ? [o.media, ...(o.more ?? [])] : []);
 
 /** Turns any photo into a JPEG the platforms accept, and adds white edges if Instagram would refuse its shape. */
 async function preparePhoto(file: File, fit: boolean) {
@@ -47,34 +48,39 @@ async function preparePhoto(file: File, fit: boolean) {
   const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
   return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("That photo could not be opened."))), "image/jpeg", 0.9));
 }
-function MediaPicker({ image, video, fit, required, value, onBusy, onChange }: { image: boolean; video: boolean; fit: boolean; required: boolean; value: string | null; onBusy: (b: boolean) => void; onChange: (id: string | null) => void }) {
-  const { t, blob } = useT(); 
-  const [state, set] = useState<{ busy?: boolean; error?: string; kind?: string }>({});
-  const add = image && video ? "Add a photo or video" : image ? "Add a photo" : "Add a video", change = image && video ? "Change photo or video" : image ? "Change photo" : "Change video";
-  async function pick(file?: File) {
-    if (!file) return;
+function MediaPicker({ image, video, fit, required, max, value, onBusy, onChange }: { image: boolean; video: boolean; fit: boolean; required: boolean; max: number; value: string[]; onBusy: (b: boolean) => void; onChange: (ids: string[]) => void }) {
+  const { t, blob } = useT();
+  const [state, set] = useState<{ busy?: boolean; error?: string }>({}), [kinds, setKinds] = useState<Record<string, string>>({});
+  const add = image && video ? "Add a photo or video" : image ? "Add a photo" : "Add a video", isVideo = value.some((id) => kinds[id]?.startsWith("video/"));
+  async function send(file: File) {
+    const isPhoto = file.type.startsWith("image/");
+    const body = isPhoto ? await preparePhoto(file, fit) : file, lost = { error: "The upload did not finish. Please try again." };
+    let res: Response;
+    if (blob) {
+      if (!isPhoto && file.size > VIDEO_MB * 1024 ** 2) throw new Error(`That file is too big. Videos can be up to {n} MB.\u0001{"n":${VIDEO_MB}}`);
+      const id = `med_${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+      await upload(`media/${id}`, body, { access: "private", handleUploadUrl: "/api/media/blob", contentType: isPhoto ? "image/jpeg" : file.type || "video/mp4", multipart: body.size > 20 * 1024 ** 2 }).catch(() => { throw new Error(lost.error); });
+      res = await fetch("/api/media/finish", { method: "POST", body: JSON.stringify({ id }) });
+    } else res = await fetch("/api/media", { method: "POST", body });
+    const r = await res.json().catch(() => lost);
+    if (r.error) throw new Error(r.error);
+    return r as { id: string; mime: string };
+  }
+  async function pick(list: File[]) {
+    if (!list.length) return;
     set({ busy: true }); onBusy(true);
+    let now = value;
     try {
-      const isPhoto = file.type.startsWith("image/");
-      const body = isPhoto ? await preparePhoto(file, fit) : file, lost = { error: "The upload did not finish. Please try again." };
-      let res: Response;
-      if (blob) {
-        if (!isPhoto && file.size > VIDEO_MB * 1024 ** 2) throw new Error(`That file is too big. Videos can be up to {n} MB.\u0001{"n":${VIDEO_MB}}`);
-        const id = `med_${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("")}`;
-        await upload(`media/${id}`, body, { access: "private", handleUploadUrl: "/api/media/blob", contentType: isPhoto ? "image/jpeg" : file.type || "video/mp4", multipart: body.size > 20 * 1024 ** 2 }).catch(() => { throw new Error(lost.error); });
-        res = await fetch("/api/media/finish", { method: "POST", body: JSON.stringify({ id }) });
-      } else res = await fetch("/api/media", { method: "POST", body });
-      const r = await res.json().catch(() => lost);
-      if (r.error) throw new Error(r.error);
-      onChange(r.id); set({ kind: r.mime });
+      for (const f of list) { const r = await send(f), clip = r.mime.startsWith("video/");
+        setKinds((k) => ({ ...k, [r.id]: r.mime })); now = clip || isVideo ? [r.id] : [...now, r.id].slice(0, Math.max(1, max)); onChange(now); if (clip) break; }
+      set({});
     } catch (e) { set({ error: (e as Error).message }); } finally { onBusy(false); }
   }
-  return <div className="stack">
-    <input type="hidden" name="media" value={value ?? ""} />
-    {value && <Preview id={value} kind={state.kind} />}
-    <div className="row"><label className="btn quiet file">{state.busy ? t("Uploading…") : value ? t(change) : required ? t(add) : `${t(add)} (${t("optional")})`}
-      <input type="file" accept={[image && "image/*", video && "video/mp4,video/quicktime"].filter(Boolean).join(",")} disabled={state.busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      {value && <button type="button" className="link" onClick={() => onChange(null)}>{t("Remove")}</button>}</div>
+  return <div className="photos">
+    <input type="hidden" name="media" value={value.join(",")} />
+    {value.length > 0 && <ul>{value.map((id) => <li key={id}><Preview id={id} kind={kinds[id]} /><button type="button" className="round drop" aria-label={t("Remove")} onClick={() => onChange(value.filter((x) => x !== id))} /></li>)}</ul>}
+    {(value.length < max || isVideo || !value.length) && <label className="add file"><Icon name="photo" /><span>{state.busy ? t("Uploading…") : t(value.length && !isVideo ? "Add more" : isVideo ? "Change video" : add)}</span>
+      <input type="file" multiple={image && max > 1} accept={[image && "image/*", video && "video/mp4,video/quicktime"].filter(Boolean).join(",")} disabled={state.busy} onChange={(e) => { pick([...(e.target.files ?? [])]); e.target.value = ""; }} />{required && !value.length && <small>{t("Needed")}</small>}</label>}
     {state.error && <p className="error" role="alert">{t(state.error)}</p>}
   </div>;
 }
@@ -93,37 +99,48 @@ function VideoDetails({ d }: { d: Defaults }) {
     <label htmlFor="kids">{t("Is it made for children?")}</label><select id="kids" name="kids" defaultValue={d.kids ? "yes" : "no"}><option value="no">{t("No")}</option><option value="yes">{t("Yes")}</option></select>
     <p className="meta">{t("By posting you agree to the YouTube Terms of Service.")} <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">youtube.com/t/terms</a></p></fieldset>;
 }
-function Ai({ on }: { on?: boolean }) { const { t } = useT(); return <label className="check"><input type="checkbox" name="ai" defaultChecked={on} /> {t("The photo or video was made or changed with AI")}</label>; }
+function Ai({ on }: { on?: boolean }) { const { t } = useT(); return <label className="check"><span>{t("The photo or video was made or changed with AI")}</span><input type="checkbox" name="ai" defaultChecked={on} /></label>; }
+const Story = ({ on }: { on?: boolean }) => { const { t } = useT(); return <label className="check"><span>{t("Post it as a story on Instagram")}<small>{t("Stories do not show your text.")}</small></span><input type="checkbox" name="story" defaultChecked={on} /></label>; };
+const First = ({ text }: { text?: string }) => { const { t } = useT(); return <div className="field"><label htmlFor="first">{t("First comment (optional)")}</label><textarea id="first" name="first" rows={1} maxLength={1000} defaultValue={text} placeholder={t("Good for links and hashtags")} /></div>; };
+const localInput = (iso: string) => { const d = new Date(iso); return new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
-export function Composer({ accounts }: { accounts: Spec[] }) {
-  const { t } = useT(); 
+export function Composer({ accounts, start }: { accounts: Spec[]; start: { content: string; local: string } }) {
+  const { t } = useT();
   const [s, act, busy] = useActionState(compose, none);
   const [picked, setPicked] = useState<string[]>([accounts[0].id]);
-  const [later, setLater] = useState(false), [local, setLocal] = useState(""), [content, setContent] = useState("");
-  const [media, setMedia] = useState<string | null>(null), [uploading, setUploading] = useState(false), [round, setRound] = useState(0);
-  useEffect(() => { if (s.ok) { setContent(""); setLater(false); setLocal(""); setMedia(null); setRound((r) => r + 1); } }, [s.ok]);
+  const [when, setWhen] = useState<"now" | "queue" | "later">(start.local ? "later" : "now"), [local, setLocal] = useState(start.local), [content, setContent] = useState(start.content);
+  const [each, setEach] = useState(false), [own, setOwn] = useState<Record<string, string>>({}), [tz, setTz] = useState("UTC");
+  const [media, setMedia] = useState<string[]>([]), [uploading, setUploading] = useState(false), [round, setRound] = useState(0);
+  useEffect(() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  useEffect(() => { if (s.ok) { setContent(""); setWhen("now"); setLocal(""); setMedia([]); setEach(false); setOwn({}); setRound((r) => r + 1); } }, [s.ok]);
   const [cleared, clear] = useState<State>(none); // an old error goes away once the person changes something
-  const chosen = accounts.filter((a) => picked.includes(a.id));
-  const limit = Math.min(...chosen.map((a) => a.max)), count = [...content].length;
-  const image = chosen.every((a) => a.image), video = chosen.every((a) => a.video), iso = later && local ? new Date(local).toISOString() : "";
+  const chosen = accounts.filter((a) => picked.includes(a.id)), split = each && chosen.length > 1, words = (a: Spec) => (split ? own[a.id] ?? content : content);
+  const limit = Math.min(...chosen.map((a) => a.max)), count = [...content].length, left = (n: number, max: number) => <span className={n > max ? "count over" : "count"} aria-hidden="true">{max - n}</span>;
+  const image = chosen.every((a) => a.image), video = chosen.every((a) => a.video), iso = when === "later" && local ? new Date(local).toISOString() : "", off = busy || uploading || !chosen.length || !(image || video);
   return (
-    <form action={act} className="stack" key={round}>
-      <fieldset><legend>{t("Post to")}</legend><div className="chips">{accounts.map((a) => <label className="chip" data-p={a.platform} key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
-        onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} />{a.label}</label>)}</div></fieldset>
-      <div className="between"><label htmlFor="content">{t("What do you want to say?")}</label>{chosen.length > 0 && <span className={count > limit ? "count over" : "count"} aria-hidden="true">{limit - count}</span>}</div>
-      <textarea id="content" name="content" className="big" rows={5} maxLength={5000} value={content} onChange={(e) => setContent(e.target.value)} />
-      {chosen.length > 0 && (image || video
-        ? <MediaPicker image={image} video={video} fit={chosen.some((a) => a.name === "Instagram")} required={chosen.some((a) => a.required)} value={media} onBusy={setUploading} onChange={(id) => { setMedia(id); clear(s); }} />
-        : <p className="error">{t("These accounts need different things. Please post to them separately.")}</p>)}
+    <form action={act} className="compose" key={round}>
+      <fieldset><legend className="cap">{t("Post to")}</legend><div className="apps">{accounts.map((a) => <label key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
+        onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /><Mark id={a.platform} /><strong>{t(a.name)}</strong><small>{a.handle}</small></label>)}</div></fieldset>
+      <div className="group paper">
+        <div hidden={split}><div className="between"><label htmlFor="content">{t("What do you want to say?")}</label>{chosen.length > 0 && left(count, limit)}</div>
+          <textarea id="content" name="content" className="big" rows={4} maxLength={5000} value={content} onChange={(e) => setContent(e.target.value)} /></div>
+        {split && chosen.map((a) => <div className="field" key={a.id}><div className="between"><label htmlFor={`t-${a.id}`}>{t(a.name)}</label>{left([...words(a)].length, a.max)}</div><textarea id={`t-${a.id}`} name={`text_${a.id}`} rows={3} maxLength={5000} value={words(a)} onChange={(e) => setOwn({ ...own, [a.id]: e.target.value })} /></div>)}
+        {chosen.length > 0 && (image || video
+          ? <MediaPicker image={image} video={video} fit={chosen.some((a) => a.story)} max={Math.min(...chosen.map((a) => a.photos))} required={chosen.some((a) => a.required)} value={media} onBusy={setUploading} onChange={(ids) => { setMedia(ids); clear(s); }} />
+          : <p className="error">{t("These accounts need different things. Please post to them separately.")}</p>)}
+      </div>
       {chosen.some((a) => a.details) && <VideoDetails d={{}} />}
-      {media && <Ai />}
-      {chosen.length > 0 && (content.trim() || media) && <Look who={chosen[0]} text={content} media={media} />}
-      <label className="check"><input type="checkbox" checked={later} onChange={(e) => setLater(e.target.checked)} /> {t("Post it later")}</label>
-      {later && <><label htmlFor="when">{t("When? (your local time)")}</label>
-        <input id="when" type="datetime-local" required value={local} onChange={(e) => setLocal(e.target.value)} /></>}
-      <input type="hidden" name="when" value={iso} />
-      <button className="btn main" disabled={busy || uploading || !chosen.length || !(image || video)}>{busy ? t("Working…") : later ? t("Schedule post") : t("Post now")}</button>
-      {s !== cleared && <Err s={s} />}
+      {(chosen.length > 1 || media.length > 0 || chosen.some((a) => a.first)) && <div className="group rows">
+        {chosen.length > 1 && <label className="check"><span>{t("Different text for each platform")}</span><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} /></label>}
+        {media.length === 1 && chosen.some((a) => a.story) && <Story />}{media.length > 0 && <Ai />}{chosen.some((a) => a.first) && <First />}</div>}
+      {chosen.length > 0 && (words(chosen[0]).trim() || media.length > 0) && <Look who={chosen[0]} text={words(chosen[0])} media={media[0] ?? null} />}
+      <div className="switch three" role="group" aria-label={t("When?")}>{([["now", "Now"], ["queue", "Queue"], ["later", "Pick a time"]] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={when === k} onClick={() => setWhen(k)}>{t(label)}</button>)}</div>
+      {when === "later" && <div className="group between"><label htmlFor="when">{t("When? (your local time)")}</label><input id="when" type="datetime-local" required value={local} onChange={(e) => setLocal(e.target.value)} /></div>}
+      {when === "queue" && <p className="fine">{t("It takes the next free time.")} <a href="/calendar">{t("Change your times")}</a></p>}
+      <input type="hidden" name="when" value={iso} /><input type="hidden" name="mode" value={when} /><input type="hidden" name="tz" value={tz} />
+      <button className="btn wide" disabled={off}>{busy ? t("Working…") : when === "later" ? t("Schedule post") : when === "queue" ? t("Add to queue") : t("Post now")}</button>
+      <button className="btn quiet wide" name="intent" value="draft" formNoValidate disabled={off || !(content.trim() || media.length)}>{t("Save as draft")}</button>
+      {s !== cleared && <Err s={s} />}{s.ok && !content && !media.length && <p className="sent" role="status">{t("Done. You can see it under Your posts.")}</p>}
     </form>
   );
 }
@@ -132,22 +149,24 @@ export function Composer({ accounts }: { accounts: Spec[] }) {
 function Look({ who, text, media }: { who: Spec; text: string; media: string | null }) {
   const { t } = useT(), [video, setVideo] = useState(false);
   useEffect(() => setVideo(false), [media]);
-  return <div className="look" aria-hidden="true"><small>{t("How it will look")}</small><div className="who"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{text && <p>{text}</p>}{media && !video && <img src={`/api/media/${media}`} alt="" onError={() => setVideo(true)} />}</div>;
+  return <div className="group look" aria-hidden="true"><small>{t("How it will look")}</small><div className="who"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{text && <p>{text}</p>}{media && !video && <img src={`/api/media/${media}`} alt="" onError={() => setVideo(true)} />}</div>;
 }
 const YES = { reply: "Approve and reply", like: "Approve and like", comment: "Approve and comment", share: "Approve and share" };
-export function Approval({ id, version, content, timed, kind, spec, problem, options }: { id: string; version: number; content: string; timed: boolean; kind: "post" | keyof typeof YES; spec: Spec; problem: string | null; options: Defaults }) {
+export function Approval({ id, version, content, timed, when, mine, kind, spec, problem, options }: { mine: boolean; id: string; version: number; content: string; timed: boolean; when: string; kind: "post" | keyof typeof YES; spec: Spec; problem: string | null; options: Defaults }) {
   const { t } = useT(), reply = kind !== "post", fixed = kind !== "post" && kind !== "reply" && !spec.acts[kind];
   const [a, approveIt, busyA] = useActionState(approve, none);
   const [c, cancelIt, busyC] = useActionState(cancel, none);
   const [e, editIt, busyE] = useActionState(edit, none);
-  const [editing, setEditing] = useState(false), [media, setMedia] = useState(options.media ?? null), [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState(false), [media, setMedia] = useState(files(options)), [local, setLocal] = useState(""), [uploading, setUploading] = useState(false);
   useEffect(() => { if (e.ok) setEditing(false); }, [e.ok]);
+  useEffect(() => { if (when) setLocal(localInput(when)); }, [when]);
   const ids = <><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={version} /></>;
   if (editing) return (
     <form action={editIt} className="stack">{ids}
       <textarea name="content" aria-label={t("Edit post")} rows={4} defaultValue={content} maxLength={5000} />
-      {!reply && <><MediaPicker image={spec.image} video={spec.video} fit={spec.name === "Instagram"} required={spec.required} value={media} onBusy={setUploading} onChange={setMedia} />
-        {spec.details && <VideoDetails d={options} />}{media && <Ai on={options.ai} />}</>}
+      {!reply && <><MediaPicker image={spec.image} video={spec.video} fit={spec.story} max={spec.photos} required={spec.required} value={media} onBusy={setUploading} onChange={setMedia} />
+        {spec.details && <VideoDetails d={options} />}{media.length > 0 && <Ai on={options.ai} />}{spec.story && media.length === 1 && <Story on={options.story} />}{spec.first && <First text={options.first} />}
+        <div className="between"><label htmlFor={`w-${id}`}>{t("When? (empty means now)")}</label><input id={`w-${id}`} type="datetime-local" value={local} onChange={(x) => setLocal(x.target.value)} /></div><input type="hidden" name="when" value={local ? new Date(local).toISOString() : ""} /></>}
       <div className="row"><button className="btn" disabled={busyE || uploading}>{t("Save changes")}</button><button type="button" className="btn quiet" onClick={() => setEditing(false)}>{t("Back")}</button></div>
       <Err s={e} />
     </form>
@@ -156,7 +175,9 @@ export function Approval({ id, version, content, timed, kind, spec, problem, opt
     <>
       {options.title && <p><strong>{options.title}</strong></p>}
       {content && <p className="content">{content}</p>}
-      {options.media && <Preview id={options.media} />}
+      {files(options).length > 0 && <div className="photos"><ul>{files(options).map((x) => <li key={x}><Preview id={x} /></li>)}</ul></div>}
+      {options.first && <p className="quote"><strong>{t("First comment")}</strong><br />{options.first}</p>}
+      {options.story && <p className="meta">{t("Post it as a story on Instagram")}</p>}
       {spec.details && !reply && <p className="meta">{t("Who can see it?")} {t({ private: "Only me", unlisted: "Anyone with the link", public: "Everyone" }[options.visibility ?? "private"] ?? "")}. {t("Is it made for children?")} {options.kids ? t("Yes") : t("No")}.</p>}
       {options.ai && <p className="meta">{t("Marked as made with AI.")}</p>}
       {problem && <p className="error">{t(problem ?? "")}</p>}
@@ -164,28 +185,38 @@ export function Approval({ id, version, content, timed, kind, spec, problem, opt
         {problem ? <button className="btn" onClick={() => setEditing(true)}>{t("Finish this post")}</button>
           : <><form action={approveIt}>{ids}<button className="btn yes" disabled={busyA}>{timed ? t("Approve schedule") : kind !== "post" ? t(YES[kind]) : t("Approve and post")}</button></form>
             {!fixed && <button className="btn quiet" onClick={() => setEditing(true)}>{t("Edit")}</button>}</>}
-        <form action={cancelIt}>{ids}<button className="btn quiet" disabled={busyC}>{t("Reject")}</button></form>
+        <form action={cancelIt}>{ids}<button className="btn quiet" disabled={busyC}>{t(mine ? "Delete" : "Reject")}</button></form>
       </div>
       <Err s={a} /><Err s={c} />
     </>
   );
 }
-export function ConnectButton({ platform, label = "Connect" }: { platform: string; label?: string }) {
-  const { t } = useT(); 
-  const [s, act, busy] = useActionState(connect, none);
-  return <form action={act}><input type="hidden" name="platform" value={platform} /><button className="btn" disabled={busy} aria-label={`${t(label)} ${platform}`}>{busy ? t("Opening…") : t(label)}</button><Err s={s} /></form>;
+type ConnectFormSpec = { help: string; open: string; openLabel: string; fields: { key: string; label: string; hint: string; secret?: boolean }[] };
+/** One press where the platform has its own sign-in page. Otherwise a short sheet that says what to paste. */
+export function ConnectButton({ platform, name, label = "Connect", form, servers }: { platform: string; name: string; label?: string; form?: ConnectFormSpec; servers?: string[] }) {
+  const { t } = useT(), [s, act, busy] = useActionState(connect, none), sheet = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (s.ok) sheet.current?.close(); }, [s.ok]);
+  const aria = `${t(label)} ${platform}`;
+  if (!form && !servers) return <form action={act}><input type="hidden" name="platform" value={platform} /><button className="btn small" disabled={busy} aria-label={aria}>{busy ? t("Opening…") : t(label)}</button><Err s={s} /></form>;
+  return <><button className="btn small" aria-label={aria} onClick={() => sheet.current?.showModal()}>{t(label)}</button>
+    <dialog ref={sheet} aria-labelledby={`h-${platform}`} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}><form action={act} className="stack"><input type="hidden" name="platform" value={platform} />
+      <div className="who"><Mark id={platform} /><h2 id={`h-${platform}`}>{t("Connect {name}", { name })}</h2><button type="button" className="round drop" aria-label={t("Close")} onClick={() => sheet.current?.close()} /></div>
+      {form && <><p>{t(form.help)}</p><p><a className="more" href={form.open} target="_blank" rel="noreferrer">{t(form.openLabel)}</a></p>
+        {form.fields.map((f) => <div className="stack" key={f.key}><label htmlFor={`${platform}-${f.key}`}>{t(f.label)}</label><input id={`${platform}-${f.key}`} name={f.key} type={f.secret ? "password" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder={f.hint} required /></div>)}</>}
+      {servers && <><p>{t("Which server is your account on? It is the part after the last @ in your name.")}</p><label htmlFor={`${platform}-server`}>{t("Your server")}</label><select id={`${platform}-server`} name="server" dir="ltr">{servers.map((x) => <option key={x}>{x}</option>)}</select></>}
+      <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t("Connect")}</button><Err s={s} /></form></dialog></>;
 }
-export function RetryButton({ id }: { id: string }) {
+export function RetryButton({ id, label = "Fix and try again" }: { id: string; label?: string }) {
   const { t } = useT(); 
   const [s, act, busy] = useActionState(retry, none);
-  return <form action={act}><input type="hidden" name="id" value={id} /><button className="link" disabled={busy}>{t("Fix and try again")}</button><Err s={s} /></form>;
+  return <form action={act}><input type="hidden" name="id" value={id} /><button className="link" disabled={busy}>{t(label)}</button><Err s={s} /></form>;
 }
 export function ReplyForm({ account, comment }: { account: string; comment: string }) {
   const { t } = useT(); 
   const [s, act, busy] = useActionState(reply, none);
   if (s.ok) return <p className="meta">{t("Your reply is on its way.")} <a href="/app">{t("Posts")}</a></p>;
   return <form action={act} className="stack"><input type="hidden" name="account" value={account} /><input type="hidden" name="comment" value={comment} />
-    <textarea name="content" aria-label={t("Your reply")} rows={2} maxLength={1000} required placeholder={t("Write a reply")} /><button className="btn quiet" disabled={busy}>{busy ? t("Working…") : t("Reply")}</button><Err s={s} /></form>;
+    <textarea name="content" aria-label={t("Your reply")} rows={2} maxLength={1000} required placeholder={t("Write a reply")} /><button className="btn small" disabled={busy}>{busy ? t("Working…") : t("Reply")}</button><Err s={s} /></form>;
 }
 export function HideButton({ account, comment }: { account: string; comment: string }) {
   const { t } = useT(), [s, act, busy] = useActionState(hide, none);
@@ -253,7 +284,7 @@ export function PasswordForm({ next, start = "signup" }: { next: string; start?:
       {mode === "reset" && <><label htmlFor="code">{t("Recovery code")}</label><input id="code" name="code" autoComplete="off" dir="ltr" required placeholder="ABCD-EFGH-…" /></>}
       <label htmlFor="password">{t(mode === "reset" ? "New password" : "Password")}</label>
       <input id="password" name="password" type={show ? "text" : "password"} autoComplete={mode === "signin" ? "current-password" : "new-password"} dir="ltr" required minLength={mode === "signin" ? 1 : 10} maxLength={200} aria-describedby="hint" />
-      <div className="between"><label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {t("Show password")}</label>
+      <div className="between"><label className="check"><span>{t("Show password")}</span><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /></label>
         {mode === "signin" && <button type="button" className="link" onClick={() => go("reset")}>{t("Forgot it?")}</button>}</div>
       <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t(mode === "signup" ? "Create my free account" : mode === "signin" ? "Sign in" : "Save and sign in")}</button>
       {mode !== "signin" && <p className="fine" id="hint">{t("At least 10 characters. No email needed.")}</p>}

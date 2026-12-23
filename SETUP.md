@@ -33,6 +33,8 @@ On that page you paste the keys from the steps below. Each platform turns on for
 
 Back up the database regularly. Keep the backup and the encryption key in different places.
 
+**Bluesky, Mastodon, Telegram and Discord need no keys.** They work as soon as the site is online. The steps below are only for the other platforms.
+
 ## 2. Google: sign-in and YouTube
 
 1. Open https://console.cloud.google.com and create a project.
@@ -81,7 +83,15 @@ Instagram must be able to reach your site to collect photos, so posting works on
 Reasons for the form:
 - `instagram_business_basic`: *Shows which account is connected and lists the user's own posts so they can see comments.*
 - `instagram_business_content_publish`: *Publishes a photo or video that the user wrote or reviewed and approved.*
-- `instagram_business_manage_comments`: *Shows comments on the user's own posts sends replies the user approved, and hides a comment when the user presses Hide.*
+- `instagram_business_manage_comments`: *Shows comments on the user's own posts, sends replies the user approved, and hides a comment when the user presses Hide.*
+
+### Threads
+
+1. At https://developers.facebook.com, create an app with the use case **Access the Threads API**.
+2. Add the redirect address `YOUR-SITE/connect/threads/callback`.
+3. Turn on `threads_basic`, `threads_content_publish`, `threads_read_replies`, `threads_manage_replies` and `threads_manage_insights`.
+4. Put the **Threads** app ID and secret in `THREADS_CLIENT_ID` and `THREADS_CLIENT_SECRET`, or paste them on the owner page.
+5. Add your own Threads account as a tester. Everyone else must wait for Meta's review.
 
 ## 6. X (optional, costs money)
 
@@ -104,7 +114,7 @@ Record your screen, with the address bar visible:
 1. Open the site and sign in. Show the privacy policy link.
 2. Press Connect and show the full permission page, then press Allow.
 3. Write a post, add a photo or video, and press Post now. Open the result on the platform.
-4. Open Comments, answer one, and show the reply on the platform.
+4. Open Inbox, answer one, and show the reply on the platform.
 5. Connect an AI app, let it write a draft, and show that it waits for approval.
 6. Press Disconnect, then show Delete my account.
 

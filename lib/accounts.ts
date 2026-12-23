@@ -13,10 +13,10 @@ export const listAccounts = (userId: string) => q<Account>(`SELECT * FROM accoun
 
 /* ---- The trip to a platform's own permission page and back ---- */
 const COOKIE = APP_URL.startsWith("https://") ? "__Host-connect" : "connect";
-export async function beginOAuth(purpose: string, userId: string | null, next = "/app") {
+export async function beginOAuth(purpose: string, userId: string | null, next = "/app", server: string | null = null) {
   const state = secret(), verifier = secret();
   await q(`DELETE FROM oauth_states WHERE expires_at < now()`);
-  await q(`INSERT INTO oauth_states VALUES ($1,$2,$3,$4,$5, now() + interval '10 minutes')`, [hash(state), purpose, userId, verifier, safeNext(next)]);
+  await q(`INSERT INTO oauth_states (hash, purpose, user_id, verifier, next, expires_at, server) VALUES ($1,$2,$3,$4,$5, now() + interval '10 minutes', $6)`, [hash(state), purpose, userId, verifier, safeNext(next), server]);
   (await cookies()).set(COOKIE, state, { httpOnly: true, secure: APP_URL.startsWith("https://"), sameSite: "lax", path: "/", maxAge: 600 });
   return { state, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
@@ -25,7 +25,7 @@ export async function finishOAuth(purpose: string, state: string | null, userId:
   const jar = await cookies(), mine = jar.get(COOKIE)?.value;
   jar.delete(COOKIE);
   if (!state || mine !== state) return null;
-  const [s] = await q<{ verifier: string; next: string; user_id: string | null }>(`DELETE FROM oauth_states WHERE hash = $1 AND purpose = $2 AND expires_at > now() RETURNING *`, [hash(state), purpose]);
+  const [s] = await q<{ verifier: string; next: string; user_id: string | null; server: string | null }>(`DELETE FROM oauth_states WHERE hash = $1 AND purpose = $2 AND expires_at > now() RETURNING *`, [hash(state), purpose]);
   return s && s.user_id === userId ? s : null;
 }
 export const callbackUrl = (id: string) => `${APP_URL}/connect/${id}/callback`;
@@ -58,7 +58,7 @@ async function refreshAccount(a: Account): Promise<string> {
   }
   if (lock.access_enc !== a.access_enc && lock.access_enc) { await q(`UPDATE accounts SET locked_until = NULL WHERE id = $1`, [a.id]); return tokens(lock).access; }
   try {
-    const t = await platform(a.platform)!.auth!.refresh!(tokens(lock));
+    const t = await platform(a.platform)!.tokens!.refresh!(tokens(lock));
     await q(`UPDATE accounts SET access_enc = $2, refresh_enc = $3, expires_at = $4, checked_at = now(), locked_until = NULL WHERE id = $1`,
       [a.id, seal(t.access, a.id), t.refresh ? seal(t.refresh, a.id) : null, expiry(t)]);
     return t.access;
@@ -68,7 +68,7 @@ async function refreshAccount(a: Account): Promise<string> {
     throw e;
   }
 }
-const canRefresh = (a: Account) => !!platform(a.platform)?.auth?.refresh && (a.platform === "instagram" || !!a.refresh_enc);
+const canRefresh = (a: Account) => !!platform(a.platform)?.tokens?.refresh && (!!platform(a.platform)!.tokens!.own || !!a.refresh_enc);
 
 export async function context(userId: string, accountId: string): Promise<Ctx & { account: Account }> {
   const [a] = await q<Account>(`SELECT * FROM accounts WHERE id = $1 AND user_id = $2`, [accountId, userId]);
@@ -77,7 +77,7 @@ export async function context(userId: string, accountId: string): Promise<Ctx & 
   const left = a.expires_at ? +new Date(a.expires_at) - Date.now() : Infinity;
   if (a.reconnect || !a.access_enc) throw new PublishError("Please reconnect this account.", true, true);
   let token: string;
-  if (left < 5 * 60_000 && canRefresh(a) && !(a.platform === "instagram" && left <= 0)) token = await refreshAccount(a);
+  if (left < 5 * 60_000 && canRefresh(a) && !(platform(a.platform)!.tokens!.own && left <= 0)) token = await refreshAccount(a);
   else if (left <= 0) { await markReconnect(a.id); throw new PublishError("Please reconnect this account.", true, true); }
   else token = tokens(a).access;
   return { token, externalId: a.external_id!, account: a };
@@ -88,7 +88,7 @@ export async function using<T>(userId: string, accountId: string, fn: (c: Ctx & 
   try { return await fn(c); } catch (e) { if (e instanceof PublishError && e.reconnect) await markReconnect(accountId); throw e; }
 }
 async function revoke(a: Account) {
-  try { if (a.access_enc) await platform(a.platform)?.auth?.revoke?.(tokens(a)); } catch { console.error("revoke failed", a.platform); }
+  try { if (a.access_enc) await platform(a.platform)?.tokens?.revoke?.(tokens(a), a.external_id ?? ""); } catch { console.error("revoke failed", a.platform); }
 }
 export async function disconnect(userId: string, accountId: string) {
   const [a] = await q<Account>(`SELECT * FROM accounts WHERE id = $1 AND user_id = $2`, [accountId, userId]);

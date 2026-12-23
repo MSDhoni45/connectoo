@@ -6,7 +6,7 @@ import { UserError } from "./errors";
 import { createHash } from "node:crypto";
 
 /** Everything the owner can change on the setup page. Values are encrypted in the database. */
-export const FIELDS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "YOUTUBE_ENABLED", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "INSTAGRAM_CLIENT_ID", "INSTAGRAM_CLIENT_SECRET", "CALENDLY_CLIENT_ID", "CALENDLY_CLIENT_SECRET",
+export const FIELDS = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "YOUTUBE_ENABLED", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "INSTAGRAM_CLIENT_ID", "INSTAGRAM_CLIENT_SECRET", "THREADS_CLIENT_ID", "THREADS_CLIENT_SECRET", "CALENDLY_CLIENT_ID", "CALENDLY_CLIENT_SECRET",
   "X_CLIENT_ID", "X_CLIENT_SECRET", "X_MONTHLY_POSTS", "RESEND_API_KEY", "EMAIL_FROM", "LEGAL_NAME", "CONTACT_EMAIL", "POSTING_PAUSED"];
 /** Other copies of the server notice a change within 15 seconds. */
 export async function loadSettings(force = false) {

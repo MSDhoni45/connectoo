@@ -6,7 +6,7 @@ import { q, withinLimit } from "./db";
 import { msg, PublishError, UserError } from "./errors";
 import { setAlarm } from "./alarm";
 import { loadSettings } from "./settings";
-import { getMedia } from "./media";
+import { getMedia, type Media } from "./media";
 import { readLink, fits, type Act } from "./links";
 import { platform, type Post } from "./platforms";
 export { UserError };
@@ -36,11 +36,11 @@ function checkText(text: string, platformId: string, kind: Post["kind"]) {
   if (platformId === "youtube" && kind === "post" && /[<>]/.test(t)) throw new UserError("YouTube does not allow < or >.");
   return t;
 }
-function checkOptions(o: Options = {}): Options {
+function checkOptions(o: Options = {}, platformId = ""): Options {
   const title = o.title?.trim() || undefined;
   if (title && (title.length > 100 || /[<>]/.test(title))) throw new UserError("The title can have up to 100 characters, without < or >.");
   if (o.visibility && !["private", "unlisted", "public"].includes(o.visibility)) throw new UserError("Choose who can see the video.");
-  return { title, visibility: o.visibility, kids: !!o.kids, ai: !!o.ai, link: o.link };
+  return { title, visibility: o.visibility, kids: !!o.kids, ai: !!o.ai, link: o.link, more: Array.isArray(o.more) && o.more.length ? [...new Set(o.more)].slice(0, 9) : undefined, first: (platform(platformId)?.first && o.first?.trim().slice(0, 1000)) || undefined, story: (platformId === "instagram" && o.story) || undefined };
 }
 /** What still has to be fixed before this can go out, or null. */
 export async function missing(p: Post): Promise<string | null> {
@@ -54,7 +54,13 @@ export async function missing(p: Post): Promise<string | null> {
   if (m && !spec.post.accepts.includes(m.mime.startsWith("image/") ? "image" : "video")) return msg(m.mime.startsWith("image/") ? "{p} posts here cannot include a photo." : "{p} posts here cannot include a video.", { p: spec.name });
   if (spec.post.video && !p.options.title) return "YouTube needs a title.";
   if (!p.content && !m) return "Write something first.";
-  const rule = spec.check?.(p.content, m);
+  const files = [m, ...(await Promise.all((p.options.more ?? []).map((id) => getMedia(id, p.user_id))))];
+  if (m && files.some((f) => !f)) return "The photo or video is gone. Please add it again.";
+  if (files.length > 1 && files.some((f) => !f!.mime.startsWith("image/"))) return "Add several photos, or one video.";
+  if (files.length > (spec.post.photos ?? 1)) return msg("{p} allows up to {n} photos.", { p: spec.name, n: spec.post.photos ?? 1 });
+  if (p.options.first && spec.first && spec.acts?.comment && p.options.first.length > spec.acts.comment.max) return msg("That is too long for {p}. The limit is {n} characters.", { p: spec.name, n: spec.acts.comment.max });
+  if (p.options.story && files.length > 1) return "A story can have one photo or video.";
+  const rule = spec.check?.(p.content, m ? (files as Media[]) : []);
   if (rule) return rule;
   if (p.platform === "instagram" && ((p.content.match(/#[\p{L}\p{N}_]+/gu)?.length ?? 0) > 30 || (p.content.match(/@[\w.]+/g)?.length ?? 0) > 20)) return "Instagram allows up to 30 hashtags and 20 mentions.";
   return null;
@@ -64,9 +70,9 @@ type Input = { accountId: string; content: string; when?: string | null; source:
 export async function createPost(userId: string, i: Input) {
   const [acc] = await q(`SELECT platform FROM accounts WHERE id = $1 AND user_id = $2`, [i.accountId, userId]);
   if (!acc) throw new UserError("Connect an account first.");
-  const kind = i.act?.kind ?? (i.reply ? "reply" : "post"), content = checkText(i.content, acc.platform, kind), when = checkTime(i.when), options = checkOptions(i.options);
-  if (i.mediaId && !(await getMedia(i.mediaId, userId))) throw new UserError("That photo or video was not found.");
-  if (!(await withinLimit(`draft:${userId}`, 100, 86400))) throw new UserError("You have made a lot of drafts today. Please try tomorrow.");
+  const kind = i.act?.kind ?? (i.reply ? "reply" : "post"), content = checkText(i.content, acc.platform, kind), when = checkTime(i.when), options = checkOptions(i.options, acc.platform);
+  for (const id of [i.mediaId, ...(i.options?.more ?? [])]) if (id && !(await getMedia(id, userId))) throw new UserError("That photo or video was not found.");
+  if (!(await withinLimit(`draft:${userId}`, 300, 86400))) throw new UserError("You have made a lot of drafts today. Please try tomorrow.");
   const id = newId("post");
   await q(`INSERT INTO posts (id, user_id, account_id, content, scheduled_at, source, options, media_id, kind, target_id, target_text) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11)`,
     [id, userId, i.accountId, content, when, i.source, JSON.stringify(options), i.mediaId ?? null, kind, i.act?.id ?? i.reply?.id ?? null, (i.act?.about ?? (i.reply ? `${i.reply.author}: ${i.reply.text}` : null))?.slice(0, 1000) ?? null]);
@@ -75,12 +81,12 @@ export async function createPost(userId: string, i: Input) {
 /** Any edit sends the post back to "waiting", which cancels an earlier approval. */
 export async function editPost(userId: string, id: string, i: { content?: string; when?: string | null; options?: Options; mediaId?: string | null }) {
   const p = await getPost(userId, id);
-  if (i.mediaId && !(await getMedia(i.mediaId, userId))) throw new UserError("That photo or video was not found.");
+  for (const id of [i.mediaId, ...(i.options?.more ?? [])]) if (id && !(await getMedia(id, userId))) throw new UserError("That photo or video was not found.");
   const rows = await q(
     `UPDATE posts SET content = $3, scheduled_at = $4, options = $5::jsonb, media_id = $6, status = 'waiting', error = NULL, version = version + 1, updated_at = now()
      WHERE id = $1 AND user_id = $2 AND version = $7 AND status IN ('waiting','scheduled','failed') RETURNING id`,
     [id, userId, i.content === undefined ? p.content : checkText(i.content, p.platform, p.kind), i.when !== undefined ? checkTime(i.when) : p.scheduled_at && +new Date(p.scheduled_at) > Date.now() ? p.scheduled_at : null, // a time that has passed no longer counts
-      JSON.stringify(i.options ? checkOptions({ ...p.options, ...i.options }) : p.options), i.mediaId === undefined ? p.media_id : i.mediaId, p.version]);
+      JSON.stringify(i.options ? checkOptions({ ...p.options, ...i.options }, p.platform) : p.options), i.mediaId === undefined ? p.media_id : i.mediaId, p.version]);
   if (!rows.length) throw new UserError("This post can no longer be changed.");
   return getPost(userId, id);
 }
@@ -122,7 +128,7 @@ export async function publishDue(onlyId?: string) {
     done++;
     const [p] = await q<Post>(`${SELECT} WHERE p.id = $1`, [due.id]);
     if (!p) continue;
-    let url: string | undefined;
+    let url: string | undefined, ref: string | undefined, note: string | null = null;
     try {
       const problem = await missing(p);
       if (problem) throw new PublishError(problem, true);
@@ -134,7 +140,12 @@ export async function publishDue(onlyId?: string) {
       await using(p.user_id, p.account_id, async (c) => {
         if (p.kind === "reply") await spec.reply!(p.target_id!, p.content, c);
         else if (p.kind !== "post") url = (await spec.acts![p.kind]!.run({ id: p.target_id!, url: p.options.link! }, p.content, c))?.url ?? p.options.link;
-        else url = (await spec.publish!({ id: p.id, text: p.content, options: p.options, media }, c)).url;
+        else {
+          const files = media ? [media, ...((await Promise.all((p.options.more ?? []).map((id) => getMedia(id, p.user_id)))).filter(Boolean) as Media[])] : [];
+          ({ url, ref } = await spec.publish!({ id: p.id, text: p.content, options: p.options, media, files }, c));
+          // The post is live now, so a problem with its first comment must not make it look unsent.
+          if (p.options.first && spec.first && ref && !p.options.story) await spec.first(ref, p.options.first, c).catch(() => { note = "The post is live, but its first comment did not go through."; });
+        }
       });
     } catch (e) {
       const known = e instanceof PublishError;
@@ -143,11 +154,13 @@ export async function publishDue(onlyId?: string) {
         [p.id, known && e.certain ? "failed" : "check", known ? e.message : "Something went wrong. Check the account before posting again."]);
       continue;
     }
-    await q(`UPDATE posts SET status = 'published', external_url = $2, published_at = now(), error = NULL, updated_at = now() WHERE id = $1`, [p.id, url ?? null]);
+    await q(`UPDATE posts SET status = 'published', external_url = $2, external_ref = $3, published_at = now(), error = $4, updated_at = now() WHERE id = $1`, [p.id, url ?? null, ref ?? null, note]);
   }
   return done;
 }
 
+/** Everything with a date, for the calendar. */
+export const calendarPosts = (userId: string) => q<Post>(`${SELECT} WHERE p.user_id = $1 AND p.status <> 'cancelled' AND COALESCE(p.published_at, p.scheduled_at) > now() - interval '100 days' ORDER BY COALESCE(p.published_at, p.scheduled_at) LIMIT 1000`, [userId]);
 export async function listComments(userId: string, accountId: string) {
   return using(userId, accountId, async (c) => {
     const read = platform(c.account.platform)?.comments;

@@ -18,6 +18,8 @@ export const calendly: Adapter = {
       const { resource } = await (await call(`${API}/users/me`, { token: t.access })).json();
       return { ...t, externalId: resource.uri, handle: resource.name };
     },
+  },
+  tokens: {
     refresh: ({ refresh }) => token({ grant_type: "refresh_token", refresh_token: refresh! }),
   },
 };

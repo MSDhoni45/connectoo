@@ -11,5 +11,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   if (!code) redirect(next);
   return <Shell><section className="panel narrow card"><h1>{t("Save your recovery code")}</h1><p>{t("This is the only way back in if you forget your password. We show it once.")}</p>
     <CopyBox value={code} label={t("Recovery code")} />
-    <form action={savedCode} className="stack"><input type="hidden" name="next" value={next} /><label className="check"><input type="checkbox" required /> {t("I saved it somewhere safe")}</label><button className="btn wide">{t("Continue")}</button></form></section></Shell>;
+    <form action={savedCode} className="stack"><input type="hidden" name="next" value={next} /><label className="check"><span>{t("I saved it somewhere safe")}</span><input type="checkbox" required /></label><button className="btn wide">{t("Continue")}</button></form></section></Shell>;
 }

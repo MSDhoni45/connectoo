@@ -36,6 +36,8 @@ export const youtube: Adapter = {
       if (!ch.items?.[0]) throw new UserError("That Google account has no YouTube channel. Create one on YouTube, then try again.");
       return { access: t.access_token, refresh: t.refresh_token, expiresIn: t.expires_in, externalId: ch.items[0].id, handle: ch.items[0].snippet.title };
     },
+  },
+  tokens: {
     async refresh({ refresh }) {
       const t = await (await call("https://oauth2.googleapis.com/token", { form: { ...client(), grant_type: "refresh_token", refresh_token: refresh! } })).json();
       return { access: t.access_token, refresh: t.refresh_token ?? refresh, expiresIn: t.expires_in };
@@ -50,7 +52,12 @@ export const youtube: Adapter = {
     const session = start.headers.get("location") ?? "";
     if (!/^https:\/\/([\w-]+\.)*googleapis\.com\//.test(session)) throw new PublishError("YouTube gave an unexpected upload address.", true);
     const v = await (await call(session, { method: "PUT", token, final: true, timeout: 11 * 60_000, body: await mediaBlob(media!), headers: { "Content-Type": media!.mime } })).json();
-    return { url: `https://www.youtube.com/watch?v=${v.id}` };
+    return { url: `https://www.youtube.com/watch?v=${v.id}`, ref: v.id };
+  },
+  first: async (ref, text, c) => { await youtube.acts!.comment!.run({ id: ref, url: "" }, text, c); },
+  async stats(refs, { token }) {
+    const r = await (await call(`${API}/videos?${new URLSearchParams({ part: "statistics", id: refs.slice(0, 50).join(",") })}`, { token })).json();
+    return Object.fromEntries((r.items ?? []).map((v: any) => [v.id, { views: Number(v.statistics.viewCount ?? 0), likes: Number(v.statistics.likeCount ?? 0), comments: Number(v.statistics.commentCount ?? 0) }]));
   },
   async comments({ token, externalId }) {
     const r = await (await call(`${API}/commentThreads?${new URLSearchParams({ part: "snippet", allThreadsRelatedToChannelId: externalId, order: "time", maxResults: "30", textFormat: "plainText" })}`, { token })).json();

@@ -1,7 +1,7 @@
 import { CopyBox } from "@/components/ui";
 import { getT } from "@/lib/i18n";
 import { APP_NAME, MCP_URL } from "@/lib/config";
-export async function AiGuides() { const t = await getT(); return <section className="guides">
+export async function AiGuides() { const t = await getT(); return <section className="group rows guides">
   <details open><summary>Claude</summary><p>{t("Open Connectors in the settings. Press Add, then Add custom connector. Paste the link and connect.")}</p></details>
   <details><summary>ChatGPT</summary><p>{t("Open Settings, then Connectors. Turn on Developer mode under Advanced settings, then add the link. Your plan may not include this.")}</p></details>
   <details><summary>Grok</summary><p>{t("Go to grok.com/connectors. Choose New Connector, then Custom, and paste the link. Your plan may not include this.")}</p></details>

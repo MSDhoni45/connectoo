@@ -10,7 +10,7 @@ const posted = (res: Response) => { const id = res.headers.get("x-restli-id"); r
 export const linkedin: Adapter = {
   id: "linkedin", name: "LinkedIn", note: "Your personal profile",
   ready: () => !!(env("LINKEDIN_CLIENT_ID") && env("LINKEDIN_CLIENT_SECRET")),
-  post: { maxText: 3000, media: "optional", accepts: ["image"] },
+  post: { maxText: 3000, media: "optional", accepts: ["image"], photos: 9 },
   auth: {
     url: ({ state, redirect }) => at(`https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({ response_type: "code", client_id: env("LINKEDIN_CLIENT_ID"), redirect_uri: redirect, state, scope: "openid profile w_member_social" })}`),
     async exchange({ code, redirect }) {
@@ -19,23 +19,24 @@ export const linkedin: Adapter = {
       return { access: t.access_token, refresh: t.refresh_token, expiresIn: t.expires_in, externalId: me.sub, handle: me.name };
     },
   },
-  async publish({ text, media }, { token, externalId }) {
+  async publish({ text, files }, { token, externalId }) {
     const owner = `urn:li:person:${externalId}`;
-    let asset: string | undefined;
-    if (media) {
+    const assets: string[] = [];
+    for (const media of files) {
       const { value } = await (await call("https://api.linkedin.com/v2/assets?action=registerUpload", { token, headers: V2, json: { registerUploadRequest: {
         recipes: ["urn:li:digitalmediaRecipe:feedshare-image"], owner, serviceRelationships: [{ relationshipType: "OWNER", identifier: "urn:li:userGeneratedContent" }] } } })).json();
       const url = value.uploadMechanism["com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest"].uploadUrl as string;
       if (!/^https:\/\/([\w-]+\.)*linkedin\.com\//.test(url)) throw new PublishError("LinkedIn gave an unexpected upload address.", true);
       await call(url, { method: "PUT", token, body: await mediaBlob(media), headers: { "Content-Type": media.mime }, timeout: 120_000 });
-      asset = value.asset;
+      assets.push(value.asset);
     }
     const res = await call("https://api.linkedin.com/v2/ugcPosts", { token, headers: V2, final: true, json: {
       author: owner, lifecycleState: "PUBLISHED",
-      specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text }, shareMediaCategory: asset ? "IMAGE" : "NONE", ...(asset ? { media: [{ status: "READY", media: asset }] } : {}) } },
+      specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text }, shareMediaCategory: assets.length ? "IMAGE" : "NONE", ...(assets.length ? { media: assets.map((media) => ({ status: "READY", media })) } : {}) } },
       visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" } } });
-    return { url: posted(res) };
+    return { url: posted(res), ref: res.headers.get("x-restli-id") ?? undefined };
   },
+  first: async (ref, text, c) => { await linkedin.acts!.comment!.run({ id: ref, url: "" }, text, c); },
   acts: {
     like: { max: 0, async run({ id }, _, { token, externalId }) {
       await call(`https://api.linkedin.com/rest/reactions?actor=${encodeURIComponent(`urn:li:person:${externalId}`)}`, { token, headers: rest(), final: true, json: { root: id, reactionType: "LIKE" } }); } },

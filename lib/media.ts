@@ -114,7 +114,7 @@ export async function mediaResponse(m: Media, req: Request) {
 /** Removes files a day after upload if unused, a week after their post is finished, and at once if the owner is gone. */
 export async function cleanMedia() {
   await q(`DELETE FROM media m WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id)
-    OR (m.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.media_id = m.id
+    OR (m.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM posts p WHERE (p.media_id = m.id OR p.options->'more' @> to_jsonb(m.id))
         AND (p.status NOT IN ('published','cancelled') OR p.updated_at > now() - interval '7 days')))`);
   if (BLOB) {
     const { list, del } = await import("@vercel/blob");

@@ -38,16 +38,16 @@ try {
     const p = await open({ locale: l }); await p.goto(BASE); await p.getByText(text).waitFor(); assert.equal(await p.locator("html").getAttribute("dir"), dir);
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${l} fits`); await snap(p, `home-${l}`); await p.context().close(); }
   ok("the site opens in each visitor's own language and fits a phone");
-  await c.goto(`${BASE}/app`); await c.getByLabel("Language").selectOption("ar"); await c.getByRole("heading", { name: "حساباتك" }).waitFor(); await snap(c, "app-ar"); ok("the language menu changes the app");
+  await c.goto(`${BASE}/accounts`); await c.getByLabel("Language").selectOption("ar"); await c.getByRole("heading", { name: "حساباتك" }).waitFor(); await snap(c, "app-ar"); ok("the language menu changes the app");
   await c.getByLabel("اللغة").selectOption("en"); await c.getByRole("heading", { name: "Your accounts" }).waitFor();
   if (!live) {
     await c.goto(`${BASE}/setup`); await c.getByLabel("Setup code").fill("nope"); await c.getByRole("button", { name: "Continue as owner" }).click(); await c.getByText("not right").waitFor();
     await c.getByLabel("Setup code").fill("owner-test-code"); await c.getByRole("button", { name: "Continue as owner" }).click(); await c.getByText("Do one at a time").waitFor(); ok("only the setup code opens the owner page");
     const li = c.locator("details", { hasText: "LinkedIn" }).first(); await li.locator("summary").click(); await li.getByLabel("Client ID").fill("cid"); await li.getByLabel("Client secret").fill("sssh-secret"); await snap(c, "setup");
     await li.getByRole("button", { name: "Save" }).click(); await li.getByText("On", { exact: true }).waitFor(); assert(!(await c.content()).includes("sssh-secret"));
-    await c.goto(`${BASE}/app`); await c.getByRole("button", { name: /Connect LinkedIn/i }).waitFor(); ok("saving keys turns a platform on, and the secret is never shown again");
+    await c.goto(`${BASE}/accounts`); await c.getByRole("button", { name: /Connect LinkedIn/i }).waitFor(); ok("saving keys turns a platform on, and the secret is never shown again");
     const d = await open(); await d.goto(BASE); await d.getByLabel("Username").fill("someoneelse"); await d.getByLabel("Password", { exact: true }).fill(pass); await d.getByRole("button", { name: "Create my free account" }).click(); await d.waitForURL("**/welcome**");
     await d.goto(`${BASE}/setup`); await d.getByText("only for the owner").waitFor(); ok("nobody else can become the owner");
   }
-  await c.goto(`${BASE}/app`); await c.getByText("Delete my account").first().click(); await c.getByLabel("Yes, delete everything").check(); await c.getByRole("button", { name: "Delete my account" }).click(); await c.waitForURL((u) => u.pathname === "/"); ok("a person can delete their account");
+  await c.goto(`${BASE}/accounts`); await c.getByText("Delete my account").first().click(); await c.getByLabel("Yes, delete everything").check(); await c.getByRole("button", { name: "Delete my account" }).click(); await c.waitForURL((u) => u.pathname === "/"); ok("a person can delete their account");
 } finally { await browser.close(); server?.kill("SIGTERM"); }

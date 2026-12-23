@@ -33,7 +33,11 @@ ALTER TABLE users ALTER COLUMN email DROP NOT NULL, ADD COLUMN IF NOT EXISTS use
 CREATE UNIQUE INDEX IF NOT EXISTS one_owner ON users (is_owner) WHERE is_owner;
 CREATE TABLE IF NOT EXISTS media_files (id text PRIMARY KEY REFERENCES media ON DELETE CASCADE, data bytea NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value_enc text NOT NULL);
+CREATE TABLE IF NOT EXISTS app_servers (host text PRIMARY KEY, client_id text NOT NULL, secret_enc text NOT NULL);
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS external_ref text, ADD COLUMN IF NOT EXISTS stats jsonb, ADD COLUMN IF NOT EXISTS stats_at timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS queue jsonb;
 CREATE TABLE IF NOT EXISTS oauth_states (hash text PRIMARY KEY, purpose text NOT NULL, user_id text, verifier text NOT NULL, next text NOT NULL, expires_at timestamptz NOT NULL);
+ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS server text;
 `;
 
 const VERSION = createHash("sha256").update(SCHEMA).digest("hex");

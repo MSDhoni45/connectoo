@@ -1,6 +1,6 @@
 /** Works out what a pasted link points to. Used on the screen and again on the server, which has the last word. */
 export type Act = "like" | "comment" | "share";
-export function readLink(raw: string): { site: "youtube" | "linkedin" | "x" | "web"; id: string; url: string } | null {
+export function readLink(raw: string): { site: "youtube" | "linkedin" | "x" | "bluesky" | "mastodon" | "web"; id: string; url: string } | null {
   let u: URL;
   try { u = new URL(raw.trim()); } catch { return null; }
   if (u.protocol !== "https:" || u.username || u.password || u.port || !/\.[a-z]{2,}$/i.test(u.hostname) || raw.length > 1000) return null;
@@ -17,6 +17,8 @@ export function readLink(raw: string): { site: "youtube" | "linkedin" | "x" | "w
     const m = /^\/\w+\/status\/(\d{5,25})/.exec(path);
     if (m) return { site: "x", id: m[1], url: `https://x.com/i/status/${m[1]}` };
   }
+  if (host === "bsky.app") { const m = /^\/profile\/((?:did:[a-z]+:)?[\w.-]+)\/post\/(\w{5,20})\/?$/.exec(path); if (m) return { site: "bluesky", id: `${m[1]}/${m[2]}`, url: `https://bsky.app${path}` }; }
+  if (/^\/@[\w.]+(@[\w.-]+)?\/\d{5,25}\/?$/.test(path)) return { site: "mastodon", id: `https://${u.hostname}${path}`, url: `https://${u.hostname}${path}` };
   return { site: "web", id: u.href, url: u.href };
 }
 function decodeURIComponentSafe(s: string) { try { return decodeURIComponent(s); } catch { return s; } }

@@ -127,17 +127,27 @@ try {
   await a.page.getByLabel("What do you want to say?").fill("Written by hand"); await a.page.getByRole("button", { name: "Post now" }).click();
   await a.page.locator(".posts").getByText("Written by hand").waitFor(); ok("writing a post on the website works");
   await snap(a.page, "2-posts"); await a.page.goto(`${BASE}/ai`); await snap(a.page, "5-ai");
-  for (const p of ["/app", "/ai"]) { await a.page.goto(BASE + p); assert.ok(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p} scrolls sideways`); } ok("pages fit a phone");
+  for (const p of ["/app", "/ai", "/calendar", "/comments", "/insights", "/accounts"]) { await a.page.goto(BASE + p); assert.ok(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p} scrolls sideways`); } ok("pages fit a phone");
+  const P = a.page, say = P.getByLabel("What do you want to say?");
+  await P.goto(`${BASE}/calendar`); await P.getByLabel("Time").first().fill("08:15"); await P.getByRole("button", { name: "Save times" }).click(); await P.getByText("Saved.").waitFor(); await snap(P, "6-calendar");
+  await P.goto(`${BASE}/app`); for (const x of ["Queued one", "Queued two"]) { await say.fill(x); await P.getByRole("button", { name: "Queue", exact: true }).click(); await P.getByRole("button", { name: "Add to queue" }).click(); await P.locator(".posts").getByText(x).waitFor(); }
+  const qd = (await A.call("list_posts")).filter((x) => /^Queued/.test(x.text)).map((x) => x.scheduled_at); assert.equal(new Set(qd).size, 2); assert.ok(qd.every((x) => /T(08:15|17:00):00/.test(x)), qd.join()); ok("the queue gives each post its own free time");
+  const aq = await A.call("create_draft", { account_id: acc, text: "Queued by AI", use_queue: true }); assert.match(aq.status, /waiting/); assert.ok(!qd.includes(aq.scheduled_at) && +new Date(aq.scheduled_at) > Date.now());
+  await say.fill("Not ready yet"); await P.getByRole("button", { name: "Save as draft" }).click(); const dr = P.locator(".ask", { hasText: "Not ready yet" }); await dr.waitFor(); await new Promise((r) => setTimeout(r, 1500)); assert.equal(await P.locator(".posts").getByText("Not ready yet").count(), 0);
+  await dr.getByRole("button", { name: "Edit" }).click(); await dr.getByLabel("When? (empty means now)").fill("2027-06-01T10:30"); await dr.getByRole("button", { name: "Save changes" }).click(); await dr.getByRole("button", { name: "Approve schedule" }).click(); const sc = P.locator(".posts li", { hasText: "Not ready yet" }); await sc.getByText("Scheduled").waitFor();
+  await sc.getByRole("button", { name: "Edit" }).click(); await dr.getByRole("button", { name: "Delete" }).click(); await P.locator(".posts li", { hasText: "Not ready yet" }).getByText("Cancelled").waitFor(); ok("a draft waits, takes a time, and can be changed or deleted");
+  await P.goto(`${BASE}/calendar`); await P.locator(".days .today").waitFor(); await P.locator(".agenda").getByText("Written by hand").waitFor(); await P.getByRole("link", { name: "Write for this day" }).click(); await P.getByLabel("When? (your local time)").waitFor(); ok("the calendar shows posts and starts a new one for a day");
+  await P.goto(`${BASE}/app`); await P.locator(".posts li", { hasText: "Written by hand" }).getByRole("link", { name: "Use again" }).click(); await P.waitForURL("**again=**"); await until(async () => (await say.inputValue()) === "Written by hand", "use again"); ok("an old post can be used again");
   assert.equal((await fetch(`${BASE}/api/cron`)).status, 401);
   assert.equal((await fetch(`${BASE}/api/cron`, { headers: { authorization: "Bearer s3" } })).status, 200); ok("schedule trigger needs its password");
 
-  await b.page.goto(`${BASE}/app`); await b.page.getByText("Delete my account").first().click();
+  await b.page.goto(`${BASE}/accounts`); await b.page.getByText("Delete my account").first().click();
   await b.page.getByLabel("Yes, delete everything").check(); await b.page.getByRole("button", { name: "Delete my account" }).click();
   await b.page.getByLabel("Your email").waitFor();
   assert.equal((await fetch(`${BASE}/mcp`, { method: "POST", headers: { authorization: `Bearer ${tokB.access_token}` }, body: "{}" })).status, 401); ok("deleting an account also cuts off its AI apps");
 
   await stop(); await start({ POSTING_PAUSED: "true" });
-  await a.page.goto(`${BASE}/app`); await a.page.getByRole("button", { name: "Approve schedule" }).click();
+  await a.page.goto(`${BASE}/app`); await a.page.getByRole("button", { name: "Approve schedule" }).first().click();
   await a.page.getByText("Posting is paused").waitFor(); ok("the emergency stop blocks posting");
   await stop(); await start({ APP_URL: "https://example.com" });
   const p = await (await browser.newContext()).newPage(); await p.goto(BASE);

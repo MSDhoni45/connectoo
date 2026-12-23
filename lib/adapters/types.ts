@@ -1,6 +1,7 @@
 import type { Act } from "../links";
 import type { Media } from "../media";
-export type Options = { title?: string; visibility?: "private" | "unlisted" | "public"; kids?: boolean; ai?: boolean; link?: string };
+export type Options = { title?: string; visibility?: "private" | "unlisted" | "public"; kids?: boolean; ai?: boolean; link?: string; /** more photos, after the first */ more?: string[]; first?: string; story?: boolean }
+export type Stats = { likes?: number; comments?: number; shares?: number; views?: number };
 export type Tokens = { access: string; refresh?: string; expiresIn?: number };
 export type Ctx = { token: string; externalId: string };
 export type Comment = { id: string; author: string; text: string; on: string; at?: string };
@@ -9,16 +10,23 @@ export type Adapter = {
   id: string; name: string; note: string;
   ready: () => boolean;
   /** What a post can contain. Leave out for platforms that do not take posts. */
-  post?: { maxText: number; media: "optional" | "required"; accepts: ("image" | "video")[]; video?: boolean };
+  post?: { maxText: number; media: "optional" | "required"; accepts: ("image" | "video")[]; video?: boolean; /** most photos in one post */ photos?: number };
   /** Extra rules for this platform. Returns what to fix, or null. */
-  check?: (text: string, media: Media | null) => string | null;
+  check?: (text: string, files: Media[]) => string | null;
+  /** For platforms with many servers: the ones people can choose. */
+  servers?: string[];
+  /** For platforms that connect with something the person pastes in, not a sign-in page. */
+  form?: { help: string; open: string; openLabel: string; fields: { key: string; label: string; hint: string; secret?: boolean }[]; connect: (v: Record<string, string>) => Promise<Tokens & { externalId: string; handle: string }> };
+  /** Keeping access alive and handing it back. `own` means the access key renews itself. */
+  tokens?: { refresh?: (t: { access: string; refresh?: string }) => Promise<Tokens>; revoke?: (t: { access: string; refresh?: string }, externalId: string) => Promise<void>; own?: boolean };
   auth?: {
-    url: (a: { state: string; challenge: string; redirect: string }) => string;
-    exchange: (a: { code: string; verifier: string; redirect: string }) => Promise<Tokens & { externalId: string; handle: string }>;
-    refresh?: (t: { access: string; refresh?: string }) => Promise<Tokens>;
-    revoke?: (t: { access: string; refresh?: string }) => Promise<void>;
+    url: (a: { state: string; challenge: string; redirect: string; server?: string }) => string | Promise<string>;
+    exchange: (a: { code: string; verifier: string; redirect: string; server?: string }) => Promise<Tokens & { externalId: string; handle: string }>;
   };
-  publish?: (p: { id: string; text: string; options: Options; media: Media | null }, c: Ctx) => Promise<{ url?: string }>;
+  publish?: (p: { id: string; text: string; options: Options; media: Media | null; files: Media[] }, c: Ctx) => Promise<{ url?: string; ref?: string }>;
+  /** Adds the first comment under the person's own new post. */
+  first?: (ref: string, text: string, c: Ctx) => Promise<void>;
+  stats?: (refs: string[], c: Ctx) => Promise<Record<string, Stats>>;
   comments?: (c: Ctx) => Promise<Comment[]>;
   reply?: (commentId: string, text: string, c: Ctx) => Promise<void>;
   /** Hides a comment on the person's own post from everyone else. */

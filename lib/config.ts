@@ -7,7 +7,7 @@ export const APP_URL = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL |
 export const MCP_URL = `${APP_URL}/mcp`;
 export const DATA_DIR = process.env.DATA_DIR || ".data";
 export const MEDIA_DIR = process.env.MEDIA_DIR || `${DATA_DIR}/media`;
-export const DAILY_POST_LIMIT = 20;
+export const DAILY_POST_LIMIT = 50;
 export const IS_LOCAL = ["localhost", "127.0.0.1"].includes(new URL(APP_URL).hostname);
 export const postingPaused = () => env("POSTING_PAUSED") === "true";
 /** Both only ever work on a localhost address, so they cannot be switched on for a real site. */

@@ -7,9 +7,10 @@ import { cookies } from "next/headers";
 import { LANGS } from "@/lib/languages";
 import { claimOwner, FIELDS, loadSettings, saveSettings } from "@/lib/settings";
 import { q, withinLimit } from "@/lib/db";
+import { nextSlot, saveQueue } from "@/lib/queue";
 import { env, showLoginLink } from "@/lib/config";
 import { removeApp } from "@/lib/oauth";
-import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect } from "@/lib/accounts";
+import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect, saveAccount } from "@/lib/accounts";
 import { googleLogin, googleReady } from "@/lib/adapters/google";
 import type { Options } from "@/lib/adapters/types";
 import { platform } from "@/lib/platforms";
@@ -25,7 +26,7 @@ async function guard(fn: () => Promise<unknown>): Promise<State> {
     if (e instanceof UserError) return { error: e.message };
     throw e;
   }
-  revalidatePath("/app");
+  for (const p of ["/app", "/accounts", "/calendar"]) revalidatePath(p);
   return { ok: Date.now() };
 }
 
@@ -76,8 +77,15 @@ export async function logout() { await signOut(); redirect("/"); }
 export async function connect(_: State, f: FormData): Promise<State> {
   const u = await requireUser(), id = text(f, "platform"), p = platform(id);
   if (!p?.ready()) return { error: "That is not available yet." };
-  if (!p.auth) { await connectDemo(u.id); revalidatePath("/app"); return { ok: Date.now() }; }
-  redirect(p.auth.url({ ...(await beginOAuth(id, u.id)), redirect: callbackUrl(id) }));
+  if (!p.auth) { if (id === "demo") return guard(() => connectDemo(u.id));
+    if (!(await withinLimit(`connect:${u.id}`, 30, 3600))) return { error: "Too many tries. Please wait an hour." };
+    return guard(async () => saveAccount(u.id, id, await p.form!.connect(Object.fromEntries(p.form!.fields.map((x) => [x.key, text(f, x.key).trim().slice(0, 500)]))))); }
+  const server = p.servers ? text(f, "server") : null;
+  if (server !== null && !p.servers!.includes(server)) return { error: "Choose your server from the list." };
+  let to: string;
+  try { to = await p.auth.url({ ...(await beginOAuth(id, u.id, "/accounts", server)), redirect: callbackUrl(id), server: server ?? undefined }); }
+  catch (e) { if (e instanceof UserError) return { error: e.message }; throw e; }
+  redirect(to);
 }
 export async function googleSignIn(f: FormData) {
   await loadSettings();
@@ -85,9 +93,10 @@ export async function googleSignIn(f: FormData) {
   if (!(await withinLimit(`login-ip:${await clientIp()}`, 30, 3600))) redirect("/?problem=" + encodeURIComponent("Too many tries. Please wait an hour."));
   redirect(googleLogin.url({ ...(await beginOAuth("google-login", null, text(f, "next"))), redirect: callbackUrl("google-login") }));
 }
-export async function disconnectAccount(f: FormData) { const u = await requireUser(); await disconnect(u.id, text(f, "id")); revalidatePath("/app"); }
+export async function disconnectAccount(f: FormData) { const u = await requireUser(); await disconnect(u.id, text(f, "id")); revalidatePath("/accounts"); revalidatePath("/app"); }
 
-const options = (f: FormData): Options => ({ title: text(f, "title"), visibility: (text(f, "visibility") || undefined) as Options["visibility"], kids: text(f, "kids") === "yes", ai: f.get("ai") === "on" });
+const options = (f: FormData): Options => ({ title: text(f, "title"), visibility: (text(f, "visibility") || undefined) as Options["visibility"], kids: text(f, "kids") === "yes", ai: f.get("ai") === "on", more: text(f, "media").split(",").slice(1), first: text(f, "first"), story: f.get("story") === "on" });
+const firstMedia = (f: FormData) => text(f, "media").split(",")[0] || null;
 async function approveAndGo(userId: string, id: string, version: number) {
   await approvePost(userId, id, version);
   after(() => publishDue(id).catch(() => console.error("publish failed to start"))); // the page does not wait for long uploads
@@ -98,15 +107,16 @@ export async function compose(_: State, f: FormData): Promise<State> {
   return guard(async () => {
     const ids = [...new Set(f.getAll("account").map(String))].slice(0, 10);
     if (!ids.length) throw new UserError("Choose at least one account.");
-    const made = [];
+    const made = [], draft = text(f, "intent") === "draft", mode = text(f, "mode"), when = mode === "queue" && !draft ? await nextSlot(u.id, text(f, "tz")) : text(f, "when") || null;
     try {
       for (const accountId of ids) {
-        const p = await createPost(u.id, { accountId, content: text(f, "content"), when: text(f, "when") || null, source: "you", options: options(f), mediaId: text(f, "media") || null });
+        const p = await createPost(u.id, { accountId, content: f.has(`text_${accountId}`) ? text(f, `text_${accountId}`) : text(f, "content"), when, source: "you", options: options(f), mediaId: firstMedia(f) });
         made.push(p);
-        const problem = await missing(p);
+        const problem = draft ? null : await missing(p);
         if (problem) throw new UserError(problem);
       }
     } catch (e) { for (const p of made) await q(`DELETE FROM posts WHERE id = $1`, [p.id]); throw e; }
+    if (draft) return;
     // The person wrote it and pressed the button themselves, so that is the approval.
     for (const p of made) await approveAndGo(u.id, p.id, p.version);
   });
@@ -117,12 +127,16 @@ export async function approve(_: State, f: FormData): Promise<State> {
 }
 export async function edit(_: State, f: FormData): Promise<State> {
   const u = await requireUser();
-  return guard(() => editPost(u.id, text(f, "id"), { content: text(f, "content"), ...(f.has("media") ? { mediaId: text(f, "media") || null, options: options(f) } : {}) }));
+  return guard(() => editPost(u.id, text(f, "id"), { content: text(f, "content"), ...(f.has("when") ? { when: text(f, "when") || null } : {}), ...(f.has("media") ? { mediaId: firstMedia(f), options: options(f) } : {}) }));
+}
+export async function setQueue(_: State, f: FormData): Promise<State> {
+  const u = await requireUser("/calendar");
+  return guard(() => saveQueue(u.id, { tz: text(f, "tz"), days: f.getAll("day").map(Number), times: f.getAll("time").map(String) }));
 }
 export async function retry(_: State, f: FormData): Promise<State> {
   const u = await requireUser();
   return guard(async () => {
-    if ((await getPost(u.id, text(f, "id"))).status !== "failed") throw new UserError("This post changed. Please reload the page.");
+    if (!["failed", "scheduled"].includes((await getPost(u.id, text(f, "id"))).status)) throw new UserError("This post changed. Please reload the page.");
     return editPost(u.id, text(f, "id"), {});
   });
 }
