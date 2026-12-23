@@ -434,5 +434,6 @@
 "Finish setup": "Terminar a configuração",
 "Not open yet": "Ainda não disponíveis",
 "Followers": "Seguidores",
-"People reached": "Pessoas alcançadas"
+"People reached": "Pessoas alcançadas",
+"{p} did not allow the connection. Reason: {why}": "{p} não permitiu a conexão. Motivo: {why}"
 }

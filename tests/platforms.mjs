@@ -16,6 +16,7 @@ const until = async (fn, label) => { for (let i = 0; i < 60; i++) { if (await fn
 const jwt = (s, k) => `${k}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + s })).toString("base64url")}.x`, BS = jwt(7200, "two"); let tgAdmin = false;
 const JPEG = Buffer.from("ffd8ff", "hex");
 
+let refuse = "";
 const mock = createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks), url = new URL(req.url, MOCK), path = url.pathname, key = `${req.method} ${path}`, auth = req.headers.authorization;
@@ -27,7 +28,7 @@ const mock = createServer(async (req, res) => {
   const isAuth = { "/www.linkedin.com/oauth/v2/authorization": "li", "/www.instagram.com/oauth/authorize": "ig", "/accounts.google.com/o/oauth2/v2/auth": "go", "/auth.calendly.com/oauth/authorize": "cal", "/x.com/i/oauth2/authorize": "x", "/mastodon.social/oauth/authorize": "ma", "/threads.com/oauth/authorize": "th" }[path];
   if (isAuth) {
     const code = `${isAuth}-${codes.size}`; codes.set(code, { challenge: url.searchParams.get("code_challenge"), redirect: url.searchParams.get("redirect_uri"), scope: url.searchParams.get("scope") });
-    const to = new URL(url.searchParams.get("redirect_uri")); to.searchParams.set("code", code); to.searchParams.set("state", url.searchParams.get("state"));
+    const to = new URL(url.searchParams.get("redirect_uri")); if (refuse) { to.searchParams.set("error", refuse); to.searchParams.set("error_description", "<b>free text</b>"); } else to.searchParams.set("code", code); to.searchParams.set("state", url.searchParams.get("state"));
     res.writeHead(302, { location: to.href }); return res.end();
   }
   const grant = (pkce) => { const c = codes.get(body.code); codes.delete(body.code); return c && c.redirect === body.redirect_uri && (!pkce || c.challenge === createHash("sha256").update(body.code_verifier ?? "").digest("base64url")) ? c : null; };
@@ -146,6 +147,8 @@ try {
   // a stranger's callback must not attach their account to this person
   const evil = await browser.newContext(), ep = await evil.newPage(); await ep.goto(BASE); await ep.getByRole("button", { name: "Continue with Google" }).click(); await ep.waitForURL("**/app");
   await page.goto(`${BASE}/connect/linkedin/callback?code=li-x&state=made-up`); await page.getByText("took too long").waitFor(); ok("a forged connection link is refused");
+  for (const [why, says] of [["unauthorized_scope_error", "Reason: unauthorized_scope_error"], ["user_cancelled_login", "Nothing was connected."]]) { refuse = why; await page.goto(`${BASE}/accounts`); await page.getByRole("button", { name: "Connect linkedin" }).or(page.getByRole("button", { name: "Add another linkedin" })).first().click(); await page.getByText(says).waitFor(); }
+  refuse = ""; ok("when a platform refuses, the page says why");
 
   const png = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 900; c.getContext("2d").fillRect(0, 0, 300, 900); return c.toDataURL("image/png").split(",")[1]; }), "base64");
   const photo = join(DATA_DIR, "tall.png"), movie = join(DATA_DIR, "clip.mp4"), fake = join(DATA_DIR, "fake.mp4");

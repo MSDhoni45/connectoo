@@ -26,7 +26,8 @@ const mock = createServer(async (req, res) => {
   if (url.pathname.startsWith("/www.instagram.com/oauth/authorize")) return res.end("the real Instagram page");
   if (url.pathname.startsWith("/signin.example.com/")) { // the platform's own page, which says yes and sends the person back
     const p = state.profiles.find((x) => x.username === q.get("p")), id = q.get("id"), to = new URL(q.get("to"));
-    if (grant) (p.social_accounts ??= {})[id] = id === "linkedin" ? { display_name: "Rohit K" } : ig(`${id}.new${person++}`);
+    const put = () => { (p.social_accounts ??= {})[id] = id === "linkedin" ? { display_name: "Rohit K" } : ig(`${id}.new${person++}`); };
+    if (grant) id === "linkedin" ? setTimeout(put, 1000) : put(); // LinkedIn shows up in the list a little late
     to.searchParams.set("connect_status", grant === null ? "cancelled" : "success"); to.searchParams.set("platform", id); res.writeHead(302, { location: to.href }); return res.end();
   }
   const form = type.includes("multipart") ? await new Response(raw, { headers: { "content-type": type } }).formData() : null, body = type.includes("json") && raw.length ? JSON.parse(raw) : form ?? {};

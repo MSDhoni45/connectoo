@@ -78,8 +78,11 @@ export async function startBridge(u: Person, id: string): Promise<string | null>
   return at(r.authorize_url);
 }
 /** What the address bar says is only a hint. The account counts once Upload-Post itself lists it. */
-export async function finishBridge(u: Person, id: string, profile: string) {
-  const p = (await allowed(u, (await profiles()).list)).find((x) => x.username === profile);
+export async function finishBridge(u: Person, id: string, profile: string, sure = false) {
+  const find = async () => (await allowed(u, (await profiles()).list)).find((x) => x.username === profile);
+  let p = await find();
+  // A new account can take a moment to show up in their list.
+  for (let i = 0; sure && i < 3 && !(p && linked(p, id)); i++) { await new Promise((r) => setTimeout(r, 1500)); p = await find(); }
   if (!p) throw new UserError("Nothing was connected.");
   await add(u.id, id, p);
 }

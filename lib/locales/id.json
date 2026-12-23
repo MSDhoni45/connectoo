@@ -434,5 +434,6 @@
 "Finish setup": "Selesaikan penyiapan",
 "Not open yet": "Belum tersedia",
 "Followers": "Pengikut",
-"People reached": "Orang yang dijangkau"
+"People reached": "Orang yang dijangkau",
+"{p} did not allow the connection. Reason: {why}": "{p} tidak mengizinkan koneksi. Alasan: {why}"
 }
