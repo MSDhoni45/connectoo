@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { approve, becomeOwner, cancel, compose, connect, edit, hide, login, password, reply, retry, saveKeys, verify, type State } from "@/app/actions";
+import { approve, becomeOwner, cancel, compose, connect, edit, enter, hide, reply, retry, saveKeys, testEmail, type Entry, type State } from "@/app/actions";
 import { useT } from "@/components/language";
 import { island } from "@/components/island";
 import { GroupSheet, WordsSheet } from "@/components/sheet";
@@ -12,30 +12,6 @@ import { upload } from "@vercel/blob/client";
 
 const none: State = {};
 export function Err({ s }: { s: State }) { const { t } = useT(); return s.error ? <p className="error" role="alert">{t(s.error)}</p> : null; }
-
-export function LoginForm({ next }: { next: string }) {
-  const { t } = useT(); 
-  const [s, act, busy] = useActionState(login, none);
-  if (s.sent) return <div className="note"><p>{t("Check your email and open the link we sent. It works for 15 minutes.")}</p></div>;
-  if (s.link) return (
-    <div className="note"><p>{t("Test mode: this link would normally arrive by email.")}</p><a className="btn" href={s.link}>{t("Open my sign-in link")}</a></div>
-  );
-  return (
-    <form action={act} className="stack">
-      <input type="hidden" name="next" value={next} />
-      <label htmlFor="email">{t("Your email")}</label>
-      <input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
-      <button className="btn" disabled={busy}>{busy ? t("One moment…") : t("Email me a sign-in link")}</button>
-      <Err s={s} />
-    </form>
-  );
-}
-export function VerifyForm({ token }: { token: string }) {
-  const { t } = useT(); 
-  const [s, act, busy] = useActionState(verify, none);
-  return <form action={act} className="stack"><input type="hidden" name="token" value={token} />
-    <button className="btn" disabled={busy}>{t("Sign in")}</button><Err s={s} />{s.error && <a href="/">{t("Back to start")}</a>}</form>;
-}
 
 export type Spec = { id: string; platform: string; handle: string; max: number; photos: number; first: boolean; story: boolean; acts: Partial<Record<Act, number>>; name: string; label: string; image: boolean; video: boolean; required: boolean; details: boolean };
 const VIDEO_MB = 100;
@@ -278,27 +254,33 @@ export function CopyBox({ value, label }: { value: string; label: string }) {
 }
 
 /* ---- Getting in ---- */
-export function PasswordForm({ next, start = "signup" }: { next: string; start?: "signup" | "signin" }) {
-  const { t } = useT(), [mode, setMode] = useState<"signup" | "signin" | "reset">(start), [show, setShow] = useState(false);
-  const [s, act, busy] = useActionState(password, none), [old, setOld] = useState<State>(none);
-  const go = (m: typeof mode) => { setMode(m); setOld(s); };
-  return <>
-    <div className="switch" role="group" aria-label={t("Sign in or create an account")}>
-      <button type="button" aria-pressed={mode === "signup"} onClick={() => go("signup")}>{t("Create account")}</button>
-      <button type="button" aria-pressed={mode !== "signup"} onClick={() => go("signin")}>{t("I have an account")}</button></div>
-    <form action={act} className="stack">
-      <input type="hidden" name="next" value={next} /><input type="hidden" name="mode" value={mode} />
-      <label htmlFor="username">{t("Username")}</label>
-      <input id="username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" required minLength={3} maxLength={30} />
-      {mode === "reset" && <><label htmlFor="code">{t("Recovery code")}</label><input id="code" name="code" autoComplete="off" dir="ltr" required placeholder="ABCD-EFGH-…" /></>}
-      <label htmlFor="password">{t(mode === "reset" ? "New password" : "Password")}</label>
-      <input id="password" name="password" type={show ? "text" : "password"} autoComplete={mode === "signin" ? "current-password" : "new-password"} dir="ltr" required minLength={mode === "signin" ? 1 : 10} maxLength={200} aria-describedby="hint" />
-      <div className="between"><label className="check"><span>{t("Show password")}</span><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /></label>
-        {mode === "signin" && <button type="button" className="link" onClick={() => go("reset")}>{t("Forgot it?")}</button>}</div>
-      <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t(mode === "signup" ? "Create my free account" : mode === "signin" ? "Sign in" : "Save and sign in")}</button>
-      {mode !== "signin" && <p className="fine" id="hint">{t("At least 10 characters. No email needed.")}</p>}
-      {s !== old && <Err s={s} />}
-    </form></>;
+export function SignIn({ next }: { next: string }) {
+  const { t } = useT(), [s, act, busy] = useActionState(enter, { step: "email", who: "" } as Entry), [turn, setTurn] = useState<{ to: Entry["step"]; at?: number } | null>(null), [show, setShow] = useState(false), [stuck, setStuck] = useState(false);
+  const moved = turn && turn.at === s.at ? turn.to : null, step = moved ?? s.step, form = useRef<HTMLFormElement>(null);
+  const go = (to: Entry["step"]) => { setTurn({ to, at: s.at }); setStuck(false); };
+  const err = !moved && s.error ? <p className="error" role="alert">{t(s.error)}</p> : null, hidden = (v: string) => <><input type="hidden" name="next" value={next} /><input type="hidden" name="step" value={v} /></>;
+  if (step === "email") return <form action={act} className="stack" key="email">{hidden("email")}
+    <label htmlFor="who">{t("Your email")}</label><input id="who" name="who" type="text" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder="you@example.com" defaultValue={s.who} key={s.at} required maxLength={200} />
+    {err}<button className="btn wide" disabled={busy}>{t(busy ? "One moment…" : "Continue with email")}</button></form>;
+  const back = <button type="button" className="link" onClick={() => go("email")}>{t("Use a different email")}</button>;
+  if (step === "code") return <><form action={act} className="stack" key="code" ref={form}>{hidden("code")}<input type="hidden" name="who" value={s.who} />
+    <label htmlFor="code">{t("Enter the 6-digit code we sent to {email}.", { email: s.who })}</label>
+    <input id="code" name="code" className="digits" inputMode="numeric" autoComplete="one-time-code" dir="ltr" placeholder="000000" required maxLength={7} autoFocus key={s.at} onChange={(e) => { if (/^\d{6}$/.test(e.target.value)) form.current?.requestSubmit(); }} />
+    {s.code && <p className="note">{t("Test mode: this code would normally arrive by email.")} <strong>{s.code}</strong></p>}
+    {err}<button className="btn wide" disabled={busy}>{t(busy ? "One moment…" : "Continue")}</button></form>
+    <p className="fine">{t("Look in your spam folder too.")}</p>
+    <div className="between"><form action={act}>{hidden("email")}<input type="hidden" name="who" value={s.who} /><button className="link" disabled={busy}>{t("Send a new code")}</button></form>{back}</div></>;
+  const old = !s.who.includes("@");
+  return <><form action={act} className="stack" key={step}>{hidden(step)}<input type="hidden" name="who" value={s.who} autoComplete="username" />
+    <p className="whoami"><strong>{t(step === "new" ? "Create your account" : step === "reset" ? "Set a new password" : "Welcome back")}</strong><span dir="ltr">{s.who}</span></p>
+    {step === "reset" && <><label htmlFor="code">{t("Recovery code")}</label><input id="code" name="code" autoComplete="off" dir="ltr" required placeholder="ABCD-EFGH-…" /></>}
+    <label htmlFor="password">{t(step === "password" ? "Password" : step === "new" ? "Choose a password" : "New password")}</label>
+    <input id="password" name="password" type={show ? "text" : "password"} autoComplete={step === "password" ? "current-password" : "new-password"} dir="ltr" required autoFocus minLength={step === "password" ? 1 : 10} maxLength={200} />
+    {step !== "password" && <p className="fine">{t("At least 10 characters.")}</p>}
+    <label className="check"><span>{t("Show password")}</span><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /></label>
+    {err}<button className="btn wide" disabled={busy}>{t(busy ? "One moment…" : step === "new" ? "Create my free account" : step === "reset" ? "Save and sign in" : "Sign in")}</button></form>
+    <div className="between">{step === "password" && <button type="button" className="link" onClick={() => (old ? go("reset") : setStuck(true))}>{t("Forgot it?")}</button>}{back}</div>
+    {stuck && <p className="fine" role="status">{t("New passwords cannot be sent by email yet.")}</p>}</>;
 }
 
 /* ---- Owner setup, in English only ---- */
@@ -313,4 +295,8 @@ export function KeysForm({ fields, saved, button = "Save" }: { fields: { key: st
       : <input id={f.key} name={f.key} type={f.secret ? "password" : "text"} autoComplete="off" defaultValue={f.secret ? "" : f.value} placeholder={f.secret && saved ? "Saved. Type to replace." : ""} />}</div>)}
     <div className="row"><button className="btn" disabled={busy}>{busy ? "Saving…" : button}</button>{s.ok && <span className="meta" role="status">Saved</span>}</div><Err s={s} /></form>
     {saved && fields.some((f) => f.secret) && <form action={clearIt}><input type="hidden" name="clear" value="yes" />{fields.map((f) => <input type="hidden" key={f.key} name={f.key} />)}<button className="link" disabled={busyC}>Remove these keys</button><Err s={cleared} /></form>}</>;
+}
+export function TestEmail() {
+  const [s, act, busy] = useActionState(testEmail, none);
+  return <form action={act} className="row"><button className="btn quiet" disabled={busy}>{busy ? "Sending…" : "Send me a test email"}</button>{s.ok && <span className="meta" role="status">Sent. Check your inbox.</span>}<Err s={s} /></form>;
 }

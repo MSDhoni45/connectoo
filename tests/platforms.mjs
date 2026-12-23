@@ -132,9 +132,9 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1 }), page = await ctx.newPage(); page.setDefaultTimeout(10000);
   const snap = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   await page.goto(BASE); await snap("1-home");
-  await page.getByLabel("Your email").fill("e@example.com"); await page.getByRole("button", { name: /sign-in link/ }).click(); await page.getByText("Check your email").waitFor();
-  const mail = calls("POST /api.resend.com/emails")[0].body; assert.match(mail.text, /login\/verify\?token=/); assert.ok(!(await page.content()).includes("verify?token")); ok("sign-in email is sent, and the link is never shown on screen");
-  await page.goto(BASE); await page.getByRole("button", { name: "Sign in with Google" }).click(); await page.waitForURL("**/app"); ok("sign in with Google");
+  await page.getByLabel("Your email").fill("e@example.com"); await page.getByRole("button", { name: "Continue with email" }).click(); await page.getByText("Enter the 6-digit code we sent to e@example.com.").waitFor();
+  const mail = calls("POST /api.resend.com/emails")[0].body; const sent = /^\d{6}/.exec(mail.subject)[0]; assert.ok(mail.text.includes(sent)); assert.ok(!(await page.content()).includes(sent)); ok("the sign-in code is emailed, and never shown on screen");
+  await page.goto(BASE); await page.getByRole("button", { name: "Continue with Google" }).click(); await page.waitForURL("**/app"); ok("sign in with Google");
 
   for (const [id, name] of [["linkedin", "Ada Test"], ["instagram", "@ada.shop"], ["calendly", "Ada"]]) { await page.getByRole("button", { name: `Connect ${id}` }).click(); await page.locator(".accounts").getByText(name, { exact: true }).waitFor(); }
   ytScope = false; await page.getByRole("button", { name: "Connect youtube" }).click(); await page.getByText("tick the YouTube box").waitFor();
@@ -143,7 +143,7 @@ try {
   assert.ok(files.length > 10); for (const f of files) { const b = readFileSync(f); for (const t of ["ig-short", "cal-r1", "go-t\0"]) assert.ok(!b.includes(t), `${t} in ${f}`); } ok("account keys are not readable in the database files");
 
   // a stranger's callback must not attach their account to this person
-  const evil = await browser.newContext(), ep = await evil.newPage(); await ep.goto(BASE); await ep.getByRole("button", { name: "Sign in with Google" }).click(); await ep.waitForURL("**/app");
+  const evil = await browser.newContext(), ep = await evil.newPage(); await ep.goto(BASE); await ep.getByRole("button", { name: "Continue with Google" }).click(); await ep.waitForURL("**/app");
   await page.goto(`${BASE}/connect/linkedin/callback?code=li-x&state=made-up`); await page.getByText("took too long").waitFor(); ok("a forged connection link is refused");
 
   const png = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 900; c.getContext("2d").fillRect(0, 0, 300, 900); return c.toDataURL("image/png").split(",")[1]; }), "base64");

@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/words.mjs && node tests/e2e.mjs && node tests/platforms.mjs && node tests/many.mjs && node tests/site.mjs && node tests/disk.mjs"
+    "test": "node tests/words.mjs && node tests/e2e.mjs && node tests/platforms.mjs && node tests/many.mjs && node tests/email.mjs && node tests/site.mjs && node tests/disk.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

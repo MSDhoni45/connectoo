@@ -18,7 +18,7 @@ const callback = createServer((_, res) => res.end("connected")).listen(3112);
 let server;
 async function start(extra = {}) {
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)],
-    { env: { ...process.env, APP_URL: BASE, DATA_DIR, DATABASE_URL: process.env.TEST_DATABASE_URL || "", SHOW_LOGIN_LINK: "true", WORKER_MS: "1000", CRON_SECRET: "s3", ...extra }, stdio: ["ignore", "ignore", "inherit"] });
+    { env: { ...process.env, APP_URL: BASE, DATA_DIR, DATABASE_URL: process.env.TEST_DATABASE_URL || "", SHOW_LOGIN_CODE: "true", WORKER_MS: "1000", CRON_SECRET: "s3", ...extra }, stdio: ["ignore", "ignore", "inherit"] });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE)).ok) return; } catch {} await new Promise((r) => setTimeout(r, 150)); }
   throw new Error("server did not start");
 }
@@ -32,13 +32,13 @@ async function signIn(email) {
   const page = await ctx.newPage(); page.setDefaultTimeout(10000);
   await page.goto(BASE); if (email.startsWith("a@")) await snap(page, "1-home");
   await page.getByLabel("Your email").fill(email);
-  await page.getByRole("button", { name: /sign-in link/ }).click();
-  const link = await page.getByRole("link", { name: /sign-in link/ }).getAttribute("href");
-  await page.goto(link); await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  const code = await page.locator(".note strong").innerText(), jar = await ctx.cookies(); assert.match(code, /^\d{6}$/); if (email.startsWith("a@")) await snap(page, "1-code");
+  await page.getByRole("textbox", { name: /6-digit code/ }).fill(code);
   await page.waitForURL("**/app");
   await page.getByRole("button", { name: "Connect demo" }).click();
   await page.getByLabel("What do you want to say?").waitFor();
-  return { page, ctx, link };
+  return { page, ctx, code, jar };
 }
 const register = (redirect_uris) => fetch(`${BASE}/oauth/register`, { method: "POST", body: JSON.stringify({ client_name: "Test AI", redirect_uris }) });
 const token = (f) => fetch(`${BASE}/oauth/token`, { method: "POST", body: new URLSearchParams(f) });
@@ -66,8 +66,8 @@ try {
   const a = await signIn("a@example.com"), b = await signIn("b@example.com");
   ok("two people sign in and connect a practice account on a phone screen");
   const again = await (await browser.newContext()).newPage();
-  await again.goto(a.link); await again.getByRole("button", { name: "Sign in" }).click();
-  await again.getByText("expired or was already used").waitFor(); ok("a sign-in link works only once");
+  await again.goto(BASE); await again.getByLabel("Your email").fill("a@example.com"); await again.getByRole("button", { name: "Continue with email" }).click(); await again.locator(".note strong").waitFor();
+  await again.context().addCookies(a.jar.filter((c) => c.name === "login")); await again.getByRole("textbox", { name: /6-digit code/ }).fill(a.code); await again.getByText("This code has expired").waitFor(); ok("a sign-in code works only once");
 
   const r401 = await fetch(`${BASE}/mcp`, { method: "POST", body: "{}" });
   assert.equal(r401.status, 401);

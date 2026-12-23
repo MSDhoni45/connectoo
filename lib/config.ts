@@ -11,7 +11,7 @@ export const DAILY_POST_LIMIT = 50;
 export const IS_LOCAL = ["localhost", "127.0.0.1"].includes(new URL(APP_URL).hostname);
 export const postingPaused = () => env("POSTING_PAUSED") === "true";
 /** Both only ever work on a localhost address, so they cannot be switched on for a real site. */
-export const showLoginLink = () => IS_LOCAL && process.env.SHOW_LOGIN_LINK === "true";
+export const showLoginCode = () => IS_LOCAL && process.env.SHOW_LOGIN_CODE === "true";
 export const mockApi = () => (IS_LOCAL ? process.env.MOCK_API || "" : "");
 /** On Vercel, files go to its private Blob storage. Elsewhere they stay in MEDIA_DIR. */
 export const BLOB = !!process.env.BLOB_READ_WRITE_TOKEN;

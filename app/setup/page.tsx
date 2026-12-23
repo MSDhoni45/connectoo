@@ -1,14 +1,15 @@
 import { Mark } from "@/components/mark";
 import { Shell } from "@/components/shell";
-import { CopyBox, KeysForm, OwnerForm } from "@/components/ui";
+import { CopyBox, KeysForm, OwnerForm, TestEmail } from "@/components/ui";
 import { callbackUrl } from "@/lib/accounts";
 import { requireUser } from "@/lib/auth";
 import { APP_URL, env } from "@/lib/config";
+import { mailReady } from "@/lib/email";
 import { platform } from "@/lib/platforms";
 import { hasOwner } from "@/lib/settings";
 type Guide = { id: string; name: string; prefix: string; open: string; steps: string[]; callbacks: string[]; extra?: Parameters<typeof KeysForm>[0]["fields"] };
-export default async function Page() {
-  const user = await requireUser("/setup");
+export default async function Page({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
+  const user = await requireUser("/setup"), { open } = await searchParams;
   if (!user.is_owner) return <Shell><section className="panel narrow card"><h1>Owner setup</h1>{(await hasOwner()) ? <p>This page is only for the owner of this site.</p> : <><p>Enter the setup code you were given. It works once.</p><OwnerForm /></>}</section></Shell>;
   const guides: Guide[] = [
     { id: "linkedin", name: "LinkedIn", prefix: "LINKEDIN", open: "https://www.linkedin.com/developers/apps/new", callbacks: ["linkedin"], steps: ["Create an app and link it to your LinkedIn company page.", "Under Products, add “Share on LinkedIn” and “Sign In with LinkedIn using OpenID Connect”.", "Under Auth, add the address below as a redirect URL. Copy the Client ID and Client Secret here."] },
@@ -23,13 +24,17 @@ export default async function Page() {
     { id: "x", name: "X (costs you money)", prefix: "X", open: "https://console.x.com", callbacks: ["x"], steps: ["X charges you about $0.015 for each post anyone makes. Set a spending limit there first, and turn off auto-recharge.", "Create an app with user authentication as a Web App, with read and write access and the address below."], extra: [{ key: "X_MONTHLY_POSTS", label: "Most posts in 30 days, for everyone together", value: env("X_MONTHLY_POSTS") || "200" }] },
   ];
   return <Shell at="accounts"><div className="column"><h1>Owner setup</h1><p className="lead">Do one at a time. The moment you save its keys, that platform turns on for everyone.</p>
+    <details className="panel" open={open === "email"}><summary><strong>Sign-in codes by email</strong><span className="meta">{mailReady() ? "On" : "Off"}</span></summary>
+      <p>Turn this on first. People then type only their email, get a 6-digit code, and never need a password.</p>
+      <ol className="can"><li>Make a free account at Brevo. The free plan sends about 300 emails a day.</li><li>There, open Senders and add your own email address. Click the link Brevo emails you.</li><li>Open SMTP and API, then API keys, and create a key. If Brevo offers to block unknown IP addresses, leave that off for API keys, because this server’s address changes.</li><li>Paste both here, save, and send yourself a test.</li></ol><p><a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noreferrer">Open Brevo</a></p>
+      <KeysForm saved={!!env("BREVO_API_KEY")} fields={[{ key: "EMAIL_FROM", label: "The email address you added at Brevo", value: env("EMAIL_FROM") }, { key: "BREVO_API_KEY", label: "Brevo API key", secret: true }]} />{mailReady() && <TestEmail />}
+      <p className="fine">With your own domain, add it at Brevo too, so fewer codes land in spam.</p></details>
     {guides.map((g) => { const on = platform(g.id)!.ready(), saved = !!env(`${g.prefix}_CLIENT_SECRET`);
-      return <details className="panel" key={g.id}><summary><Mark id={g.id} /><strong>{g.name}</strong><span className="meta">{on ? "On" : saved ? "Keys saved" : "Off"}</span></summary>
+      return <details className="panel" key={g.id} open={open === g.id}><summary><Mark id={g.id} /><strong>{g.name}</strong><span className="meta">{on ? "On" : saved ? "Keys saved" : "Off"}</span></summary>
         <ol className="can">{g.steps.map((x) => <li key={x}>{x}</li>)}</ol><p><a href={g.open} target="_blank" rel="noreferrer">Open {new URL(g.open).host}</a></p>
         <div className="stack">{g.callbacks.map((c) => <CopyBox key={c} value={callbackUrl(c)} label={`Redirect address for ${c}`} />)}</div>
         <KeysForm saved={saved} fields={[{ key: `${g.prefix}_CLIENT_ID`, label: "Client ID", value: env(`${g.prefix}_CLIENT_ID`) }, { key: `${g.prefix}_CLIENT_SECRET`, label: "Client secret", secret: true }, ...(g.extra ?? [])]} /></details>; })}
     <details className="panel"><summary><strong>Your name on the legal pages</strong></summary><KeysForm saved={false} fields={[{ key: "LEGAL_NAME", label: "Your name or company", value: env("LEGAL_NAME") }, { key: "CONTACT_EMAIL", label: "Public contact email", value: env("CONTACT_EMAIL") }]} /></details>
-    <details className="panel"><summary><strong>Sign-in emails (optional)</strong></summary><p>From resend.com, after you verify your own domain there.</p><KeysForm saved={!!env("RESEND_API_KEY")} fields={[{ key: "EMAIL_FROM", label: "Send from, for example Connectoo <hello@yourdomain.com>", value: env("EMAIL_FROM") }, { key: "RESEND_API_KEY", label: "Resend API key", secret: true }]} /></details>
     <details className="panel"><summary><strong>Your own domain</strong><span className="meta">{new URL(APP_URL).host}</span></summary><ol className="can"><li>Buy a domain, for example at Namecheap, Porkbun or Cloudflare.</li><li>In Render, open this site, then Settings, then Custom Domains, and add it.</li><li>At the shop where you bought it, add the records Render shows you. Remove any AAAA records.</li><li>When Render says the domain is verified, open Environment and add APP_URL with your new address, for example https://yourdomain.com.</li><li>In each platform app above, add the new redirect address. This page shows it once APP_URL is saved.</li></ol><p>Old links lead to the new address by themselves. People need to sign in again and add the new link to their AI app.</p></details>
     <details className="panel"><summary><strong>Keep the site awake</strong></summary><p>On a free Render plan the site sleeps after 15 quiet minutes, and scheduled posts then go out late. Staying awake uses the 750 free hours a month that all your free Render sites share. If they run out, Render pauses all of them until next month.</p><KeysForm saved={false} fields={[{ key: "KEEP_AWAKE", label: "When should it stay awake?", choice: [["posts", "While a post is due within two days, up to 300 hours in 30 days"], ["always", "Always"], ["never", "Never"]], value: env("KEEP_AWAKE") || "posts" }]} /></details>
     <section className="panel ask"><h2>Emergency stop</h2><KeysForm saved={false} fields={[{ key: "POSTING_PAUSED", label: "Posting for everyone", choice: [["false", "Running"], ["true", "Stopped"]], value: env("POSTING_PAUSED") || "false" }]} /></section>

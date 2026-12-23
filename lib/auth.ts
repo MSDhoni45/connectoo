@@ -1,9 +1,10 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { q, withinLimit } from "./db";
 import { loadSettings } from "./settings";
-import { APP_URL } from "./config";
+import { APP_URL, showLoginCode } from "./config";
+import { mailReady, sendCode } from "./email";
 import { UserError } from "./errors";
 
 export const secret = () => randomBytes(32).toString("base64url");
@@ -21,25 +22,48 @@ export function safeNext(next: unknown) {
   return u.origin === new URL(APP_URL).origin && !next.startsWith("//") ? u.pathname + u.search : "/app";
 }
 
-export async function createLoginLink(email: string, next: string) {
-  if (!(await withinLimit(`login:${email}`, 5, 3600))) throw new UserError("Too many tries. Please wait an hour.");
-  const token = secret();
-  await q(`INSERT INTO login_links VALUES ($1, $2, $3, now() + interval '15 minutes')`, [hash(token), email, safeNext(next)]);
-  return `${APP_URL}/login/verify?token=${token}`;
+const LOGIN = "login";
+export type Step = { step: "code" | "password" | "new"; code?: string };
+/** One box for everyone: an emailed code when emails are set up, a password when they are not. */
+export async function begin(who: string, next: string): Promise<Step> {
+  const name = cleanName(who), ip = await clientIp();
+  if (!name.includes("@")) { if (!name) throw new UserError("Please enter your email address."); return { step: "password" }; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) || name.length > 200) throw new UserError("Please enter your email address.");
+  if (!(await withinLimit(`login-ip:${ip}`, 30, 3600))) throw new UserError("Too many tries. Please wait an hour.");
+  if (showLoginCode() || mailReady()) {
+    if (!(await withinLimit(`login:${name}`, 5, 3600))) throw new UserError("Too many tries. Please wait an hour.");
+    const token = secret(), code = String(randomInt(1_000_000)).padStart(6, "0");
+    try {
+      if (!showLoginCode()) await sendCode(name, code);
+      // Only the browser that asked can use the code, so nobody else can guess at it or use up its tries.
+      await q(`INSERT INTO login_codes (hash, email, code_hash, next, expires_at) VALUES ($1,$2,$3,$4, now() + interval '10 minutes')`, [hash(token), name, hash(token + code), safeNext(next)]);
+      (await cookies()).set(LOGIN, token, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 600 });
+      return { step: "code", code: showLoginCode() ? code : undefined };
+    } catch { console.error("sign-in email not sent"); }
+  }
+  const [u] = await q<{ pass_hash: string | null }>(`SELECT pass_hash FROM users WHERE email = $1`, [name]);
+  if (u && !u.pass_hash) throw new UserError(mailReady() ? "The email could not be sent. Please try again." : "This account has no password. Please continue with Google.");
+  return { step: u ? "password" : "new" };
+}
+export async function useCode(typed: string) {
+  const jar = await cookies(), token = jar.get(LOGIN)?.value ?? "", code = typed.replace(/\D/g, "");
+  const [row] = await q<{ code_hash: string }>(`UPDATE login_codes SET tries = tries + 1 WHERE hash = $1 AND expires_at > now() AND tries < 5 RETURNING code_hash`, [hash(token)]);
+  if (!row) throw new UserError("This code has expired. Please ask for a new one.");
+  if (row.code_hash !== hash(token + code)) throw new UserError("That code is not right. Please try again.");
+  const [used] = await q<{ email: string; next: string }>(`DELETE FROM login_codes WHERE hash = $1 RETURNING email, next`, [hash(token)]);
+  if (!used) throw new UserError("This code has expired. Please ask for a new one.");
+  jar.delete(LOGIN); await startSession(used.email);
+  return used.next;
 }
 
-export async function useLoginLink(token: string) {
-  const [link] = await q<{ email: string; next: string }>(
-    `DELETE FROM login_links WHERE hash = $1 AND expires_at > now() RETURNING email, next`, [hash(token)]);
-  if (!link) return null;
-  await startSession(link.email);
-  return link.next;
-}
-
+/** Only for an email address the person has just proved is theirs, by code or through Google. */
 export async function startSession(email: string) {
   const [user] = await q<{ id: string }>(
     `INSERT INTO users (id, email) VALUES ($1, $2) ON CONFLICT (email) DO UPDATE SET email = excluded.email RETURNING id`,
     [newId("usr"), email]);
+  // Someone else may have typed this address first, without proving it. Lock out whoever that was.
+  const [taken] = await q(`UPDATE users SET email_verified = true, pass_hash = NULL WHERE id = $1 AND NOT email_verified RETURNING id`, [user.id]);
+  if (taken) for (const t of ["sessions", "oauth_tokens", "oauth_codes"]) await q(`DELETE FROM ${t} WHERE user_id = $1`, [user.id]);
   await openSession(user.id);
 }
 async function openSession(userId: string) {
@@ -79,7 +103,7 @@ export async function clientIp() {
 export const sameOrigin = (req: Request) =>
   req.headers.get("sec-fetch-site") === "same-origin" || req.headers.get("origin") === new URL(APP_URL).origin;
 
-/* ---- Username and password. No email is needed, so forgotten passwords use a recovery code. ---- */
+/* ---- Passwords, for when sign-in emails are not set up ---- */
 const derive = (text: string, salt: Buffer) => new Promise<Buffer>((ok, no) => scrypt(text.normalize("NFKC"), salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 ** 2 }, (e, k) => (e ? no(e) : ok(k))));
 async function hashPassword(text: string) { const salt = randomBytes(16); return `${salt.toString("base64")}.${(await derive(text, salt)).toString("base64")}`; }
 async function matches(text: string, stored: string | null | undefined) {
@@ -95,25 +119,25 @@ const cleanCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
 /** Shown once on the welcome page, then forgotten. */
 async function showCode(code: string) { (await cookies()).set("recovery", code, { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: 900 }); }
 
-export async function signUp(username: string, password: string) {
-  const name = cleanName(username);
-  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(name)) throw new UserError("Use 3 to 30 letters or numbers for your username.");
+export async function signUp(who: string, password: string) {
+  const email = cleanName(who);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new UserError("Please enter your email address.");
   checkPassword(password);
   if (!(await withinLimit(`signup:${await clientIp()}`, 10, 3600)) || !(await withinLimit("signups", 1000, 86400))) throw new UserError("Too many tries. Please wait an hour.");
-  const code = newCode();
-  const [user] = await q<{ id: string }>(`INSERT INTO users (id, username, pass_hash, recovery_hash) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`, [newId("usr"), name, await hashPassword(password), hash(cleanCode(code))]);
-  if (!user) throw new UserError("That username is taken. Please try another.");
-  await showCode(code); await openSession(user.id);
+  const [user] = await q<{ id: string }>(`INSERT INTO users (id, email, email_verified, pass_hash) VALUES ($1,$2,false,$3) ON CONFLICT DO NOTHING RETURNING id`, [newId("usr"), email, await hashPassword(password)]);
+  if (!user) throw new UserError("There is already an account with this email. Please go back and try again.");
+  await openSession(user.id);
 }
 async function slowDown(name: string) {
   if (!(await withinLimit(`pw:${name}:${await clientIp()}`, 10, 900)) || !(await withinLimit(`pw:${name}`, 100, 3600)) || !(await withinLimit(`pw-ip:${await clientIp()}`, 60, 900))) throw new UserError("Too many tries. Please wait an hour.");
 }
-export async function signIn(username: string, password: string) {
-  const name = cleanName(username).slice(0, 30); await slowDown(name);
-  const [u] = await q<{ id: string; pass_hash: string }>(`SELECT id, pass_hash FROM users WHERE username = $1`, [name]);
-  if (!(await matches(password.slice(0, 200), u?.pass_hash))) throw new UserError("That username or password is not right.");
+export async function signIn(who: string, password: string) {
+  const name = cleanName(who).slice(0, 200); await slowDown(name);
+  const [u] = await q<{ id: string; pass_hash: string }>(`SELECT id, pass_hash FROM users WHERE ${name.includes("@") ? "email" : "username"} = $1`, [name]);
+  if (!(await matches(password.slice(0, 200), u?.pass_hash))) throw new UserError("That password is not right.");
   await openSession(u.id);
 }
+/** Accounts from before email sign-in have a username and a recovery code. */
 export async function resetPassword(username: string, code: string, password: string) {
   const name = cleanName(username).slice(0, 30); await slowDown(name); checkPassword(password);
   const next = newCode(), pass = await hashPassword(password);

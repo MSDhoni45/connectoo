@@ -6,7 +6,7 @@ for (let i = 0; i < 100; i++) { try { if ((await fetch(B)).ok) break; } catch {}
 const b = await chromium.launch();
 try {
   const p = await b.newPage(); p.setDefaultTimeout(15000); await p.goto(B);
-  await p.getByLabel("Username").fill("photo.person"); await p.getByLabel("Password", { exact: true }).fill("a long password"); await p.getByRole("button", { name: "Create my free account" }).click(); await p.waitForURL("**/welcome**");
+  await p.getByLabel("Your email").fill("photo@example.com"); await p.getByRole("button", { name: "Continue with email" }).click(); await p.getByLabel("Choose a password").fill("a long password"); await p.getByRole("button", { name: "Create my free account" }).click(); await p.waitForURL("**/app");
   const photo = [...Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(50000, 7)])];
   const up = await p.evaluate(async (x) => (await fetch("/api/media", { method: "POST", body: new Uint8Array(x) })).json(), photo); assert(up.id, JSON.stringify(up));
   assert(readdirSync(MEDIA_DIR).includes(up.id)); rmSync(MEDIA_DIR, { recursive: true });

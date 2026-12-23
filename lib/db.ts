@@ -42,6 +42,8 @@ ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_user_id_platform_key;
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_once ON accounts (user_id, platform, (COALESCE(external_id, '')));
 CREATE TABLE IF NOT EXISTS saved (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE, kind text NOT NULL, name text NOT NULL, value jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS saved_mine ON saved (user_id, kind);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS login_codes (hash text PRIMARY KEY, email text NOT NULL, code_hash text NOT NULL, next text NOT NULL, tries int NOT NULL DEFAULT 0, expires_at timestamptz NOT NULL);
 `;
 
 const VERSION = createHash("sha256").update(SCHEMA).digest("hex");

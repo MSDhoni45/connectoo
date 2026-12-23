@@ -2,24 +2,24 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { clientIp, createLoginLink, requireUser, resetPassword, safeNext, signIn, signOut, signUp, useLoginLink } from "@/lib/auth";
+import { begin, clientIp, requireUser, resetPassword, safeNext, signIn, signOut, signUp, useCode, type Step } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { LANGS } from "@/lib/languages";
 import { claimOwner, FIELDS, loadSettings, saveSettings } from "@/lib/settings";
 import { q, withinLimit } from "@/lib/db";
 import { addSaved, removeSaved } from "@/lib/saved";
 import { nextSlot, saveQueue } from "@/lib/queue";
-import { env, showLoginLink } from "@/lib/config";
 import { removeApp } from "@/lib/oauth";
 import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect, listAccounts, saveAccount } from "@/lib/accounts";
 import { googleLogin, googleReady } from "@/lib/adapters/google";
 import type { Options } from "@/lib/adapters/types";
 import { platform, type Post } from "@/lib/platforms";
-import { sendLoginEmail } from "@/lib/email";
+import { mailReady, sendTest } from "@/lib/email";
 import type { Act } from "@/lib/links";
 import { approvePost, cancelPost, createPost, draftAct, draftReply, hideComment, editPost, getPost, missing, NO_REPEAT, publishDue, sameWords, UserError } from "@/lib/posts";
 
-export type State = { error?: string; link?: string; sent?: boolean; ok?: number };
+export type State = { error?: string; ok?: number };
+export type Entry = { step: "email" | "reset" | Step["step"]; who: string; code?: string; error?: string; at?: number };
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 async function guard(fn: () => Promise<unknown>): Promise<State> {
@@ -36,14 +36,16 @@ export async function setLanguage(f: FormData) {
   if (lang in LANGS) (await cookies()).set("lang", lang, { path: "/", maxAge: 365 * 86400, sameSite: "lax" });
   revalidatePath("/", "layout");
 }
-export async function password(_: State, f: FormData): Promise<State> {
-  const mode = text(f, "mode"), next = safeNext(text(f, "next"));
+export async function enter(s: Entry, f: FormData): Promise<Entry> {
+  const step = text(f, "step"), who = text(f, "who").trim().slice(0, 200), pass = text(f, "password"); let next = safeNext(text(f, "next"));
   try {
-    if (mode === "signin") await signIn(text(f, "username"), text(f, "password"));
-    else if (mode === "reset") await resetPassword(text(f, "username"), text(f, "code"), text(f, "password"));
-    else await signUp(text(f, "username"), text(f, "password"));
-  } catch (e) { if (e instanceof UserError) return { error: e.message }; throw e; }
-  redirect(mode === "signin" ? next : `/welcome?next=${encodeURIComponent(next)}`);
+    if (step === "code") next = await useCode(text(f, "code"));
+    else if (step === "password") await signIn(who, pass);
+    else if (step === "new") await signUp(who, pass);
+    else if (step === "reset") { await resetPassword(who, text(f, "code"), pass); next = `/welcome?next=${encodeURIComponent(next)}`; }
+    else { await loadSettings(); return { ...(await begin(who, next)), who, at: Date.now() }; }
+  } catch (e) { if (e instanceof UserError) return { ...s, step: (["code", "password", "new", "reset"].includes(step) ? step : "email") as Entry["step"], who, error: e.message, at: Date.now() }; throw e; }
+  redirect(next);
 }
 export async function savedCode(f: FormData) { (await cookies()).delete("recovery"); redirect(safeNext(text(f, "next"))); }
 export async function becomeOwner(_: State, f: FormData): Promise<State> {
@@ -55,23 +57,12 @@ export async function saveKeys(_: State, f: FormData): Promise<State> {
   const r = await guard(() => saveSettings(Object.fromEntries(FIELDS.filter((k) => f.has(k)).map((k) => [k, text(f, k).trim()])), text(f, "clear") === "yes")); revalidatePath("/setup"); return r;
 }
 
-export async function login(_: State, f: FormData): Promise<State> {
-  await loadSettings();
-  const email = text(f, "email").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return { error: "Please enter your email address." };
-  if (!showLoginLink() && !env("RESEND_API_KEY")) return { error: "Sign-in emails are not set up yet." };
-  if (!(await withinLimit(`login-ip:${await clientIp()}`, 30, 3600))) return { error: "Too many tries. Please wait an hour." };
-  try {
-    const link = await createLoginLink(email, text(f, "next"));
-    if (showLoginLink()) return { link };
-    await sendLoginEmail(email, link);
-    return { sent: true };
-  } catch (e) { return { error: e instanceof UserError ? e.message : "The email could not be sent. Please try again." }; }
-}
-export async function verify(_: State, f: FormData): Promise<State> {
-  const next = await useLoginLink(text(f, "token"));
-  if (!next) return { error: "This link has expired or was already used. Please ask for a new one." };
-  redirect(next);
+export async function testEmail(): Promise<State> {
+  const u = await requireUser("/setup");
+  if (!u.is_owner) return { error: "Only the owner can change this." };
+  await loadSettings(true);
+  if (!mailReady()) return { error: "Save the address and the key first." };
+  try { await sendTest(); return { ok: Date.now() }; } catch { return { error: "The email service refused it. Check that the sender address is verified there, the key is right, and unknown IP addresses are not blocked." }; }
 }
 export async function logout() { await signOut(); redirect("/"); }
 

@@ -127,9 +127,15 @@ X charges **you**, not your users: about $0.015 per post when this was written, 
 
 Posts with links are blocked because X charges about $0.20 for each one.
 
-## 7. Sign-in emails (optional)
+## 7. Sign-in codes by email (do this first)
 
-People can already sign in with a username and password. To also offer email links, create a resend.com account, verify your domain, and fill in `RESEND_API_KEY` and `EMAIL_FROM`.
+With this on, people type their email, enter a 6-digit code and are in. Without it, they choose a password after typing their email, and nobody can reset a forgotten password.
+
+1. Make a free account at brevo.com, add your own email address under Senders and confirm it.
+2. Create an API key there. Do not block unknown IP addresses for API keys, because free servers change theirs.
+3. Open `YOUR-SITE/setup`, then **Sign-in codes by email**. Paste the address and the key, save, and send yourself a test.
+
+If you have your own domain, `RESEND_API_KEY` from resend.com works too.
 
 ## Video script for Google and Meta reviews
 

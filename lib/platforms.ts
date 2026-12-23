@@ -29,5 +29,5 @@ const demo: Adapter = {
   first: async () => {},
   acts: { like: { max: 0, run: async () => {} }, comment: { max: 1000, run: async () => {} }, share: { max: 3000, run: async () => {} } },
 };
-export const PLATFORMS: Adapter[] = [bluesky, mastodon, telegram, discord, linkedin, instagram, facebook, threads, youtube, tiktok, pinterest, x, calendly, demo];
+export const PLATFORMS: Adapter[] = [instagram, linkedin, facebook, youtube, threads, tiktok, x, pinterest, bluesky, mastodon, telegram, discord, calendly, demo];
 export const platform = (id: string) => PLATFORMS.find((p) => p.id === id);

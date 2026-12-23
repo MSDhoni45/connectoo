@@ -30,12 +30,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
     </article>)}</section>;
   return <Shell at="app">{moving && <KeepFresh />}
     {!accounts.length ? <div className="column"><h1>{t("Welcome! Let's connect your first account.")}</h1>{problem && <p className="alert" role="alert">{t(String(problem).slice(0, 200))}</p>}
-      <p className="lead">{t("Press Connect beside an account. To look around first, use the practice account.")}</p><AccountLists accounts={accounts} /></div>
+      <p className="lead">{t("Press Connect beside an account. To look around first, use the practice account.")}</p><AccountLists accounts={accounts} owner={user.is_owner} /></div>
     : <><h1>{t("Create")}</h1>{problem && <p className="alert" role="alert">{t(String(problem).slice(0, 200))}</p>}
       <div className={posts.length ? "desk" : "column"}>
         {waiting.length > 0 && <div className="yours">{ask("Waiting for your yes", waiting.filter((p) => p.source !== "you"))}{ask("Drafts", waiting.filter((p) => p.source === "you"))}</div>}
         <div className="write">{usable.length > 0 ? <><Studio key={usable.map((a) => a.id).join() + (old?.id ?? "") + day} accounts={usable.map((a) => spec(a.id, a.platform, a.handle))} saved={saved} start={{ content: old?.content ?? "", local: day }} />
-          <p className="fine"><Link href="/ai">{t("Or let your AI write it")}</Link></p></> : <AccountLists accounts={accounts} />}</div>
+          <p className="fine"><Link href="/ai">{t("Or let your AI write it")}</Link></p></> : <AccountLists accounts={accounts} owner={user.is_owner} />}</div>
         {rest.length > 0 && <section className="sent-list"><h2 className="cap">{t("Your posts")}</h2><ul className="group rows posts">
           {rest.map((p) => { const at = p.published_at ?? (p.status === "scheduled" ? p.scheduled_at : null);
             return <li key={p.id} id={p.id}><Mark id={p.platform} /><div className="name">{p.target_text && <p className="quote">{p.options.link ? <a href={p.options.link} target="_blank" rel="noreferrer">{p.target_text.replace("https://www.", "")}</a> : p.target_text}</p>}<p className="content">{p.options.title && <strong>{p.options.title}<br /></strong>}{p.content}</p>
