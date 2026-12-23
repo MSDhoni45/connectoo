@@ -27,8 +27,8 @@ export const youtube: Adapter = {
   id: "youtube", name: "YouTube", note: "Your channel",
   ready: () => googleReady() && env("YOUTUBE_ENABLED") === "true",
   post: { maxText: 5000, media: "required", accepts: ["video"], video: true },
-  auth: {
-    url: (a) => authUrl(SCOPE, a, { access_type: "offline", prompt: "consent" }),
+  auth: { picks: true,
+    url: (a) => authUrl(SCOPE, a, { access_type: "offline", prompt: "select_account consent" }),
     async exchange(a) {
       const t = await exchangeCode(a);
       if (!String(t.scope).split(" ").includes(SCOPE)) throw new UserError("Please tick the YouTube box when Google asks, then try again.");
@@ -43,6 +43,7 @@ export const youtube: Adapter = {
       return { access: t.access_token, refresh: t.refresh_token ?? refresh, expiresIn: t.expires_in };
     },
     async revoke({ access, refresh }) { await call("https://oauth2.googleapis.com/revoke", { form: { token: refresh ?? access } }); },
+    shared: true,
   },
   async publish({ text, options, media }, { token }) {
     const start = await call("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet%2Cstatus", { token,

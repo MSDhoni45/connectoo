@@ -4,16 +4,17 @@ import { engage, type State } from "@/app/actions";
 import { useT } from "@/components/language";
 import { Icon, Mark } from "@/components/mark";
 import { Composer, Err, type Spec } from "@/components/ui";
+import type { Group, Words } from "@/lib/saved";
 import { fits, readLink, type Act } from "@/lib/links";
 const ACTS: [Act, string][] = [["like", "Like"], ["comment", "Comment"], ["share", "Share"]];
 
 /** One desk for both jobs: write something new, or answer something out there. */
-export function Studio({ accounts, start }: { accounts: Spec[]; start: { content: string; local: string } }) {
+export function Studio({ accounts, saved, start }: { accounts: Spec[]; saved: { groups: Group[]; texts: Words[] }; start: { content: string; local: string } }) {
   const { t } = useT(), [mode, setMode] = useState<"write" | "engage">("write");
   return <div className="studio"><div className="switch" role="group" aria-label={t("What do you want to do?")}>
       <button type="button" aria-pressed={mode === "write"} onClick={() => setMode("write")}>{t("New post")}</button>
       <button type="button" aria-pressed={mode === "engage"} onClick={() => setMode("engage")}>{t("Like, comment, share")}</button></div>
-    <div hidden={mode !== "write"}><Composer accounts={accounts} start={start} /></div>
+    <div hidden={mode !== "write"}><Composer accounts={accounts} saved={saved} start={start} /></div>
     <div hidden={mode !== "engage"}><Engage accounts={accounts} /></div></div>;
 }
 function Engage({ accounts }: { accounts: Spec[] }) {

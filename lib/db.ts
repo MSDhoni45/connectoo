@@ -9,7 +9,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (id text PRIMARY KEY, email text UNIQUE NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS login_links (hash text PRIMARY KEY, email text NOT NULL, next text NOT NULL, expires_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE, expires_at timestamptz NOT NULL);
-CREATE TABLE IF NOT EXISTS accounts (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE, platform text NOT NULL, handle text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (user_id, platform));
+CREATE TABLE IF NOT EXISTS accounts (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE, platform text NOT NULL, handle text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS posts (
   id text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE,
   account_id text NOT NULL REFERENCES accounts ON DELETE CASCADE,
@@ -38,6 +38,10 @@ ALTER TABLE posts ADD COLUMN IF NOT EXISTS external_ref text, ADD COLUMN IF NOT 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS queue jsonb;
 CREATE TABLE IF NOT EXISTS oauth_states (hash text PRIMARY KEY, purpose text NOT NULL, user_id text, verifier text NOT NULL, next text NOT NULL, expires_at timestamptz NOT NULL);
 ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS server text;
+ALTER TABLE accounts DROP CONSTRAINT IF EXISTS accounts_user_id_platform_key;
+CREATE UNIQUE INDEX IF NOT EXISTS accounts_once ON accounts (user_id, platform, (COALESCE(external_id, '')));
+CREATE TABLE IF NOT EXISTS saved (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users ON DELETE CASCADE, kind text NOT NULL, name text NOT NULL, value jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS saved_mine ON saved (user_id, kind);
 `;
 
 const VERSION = createHash("sha256").update(SCHEMA).digest("hex");

@@ -4,6 +4,8 @@ export async function register() {
   const { publishDue } = await import("./lib/posts");
   const { alarmDue, setAlarm } = await import("./lib/alarm");
   const { maintain } = await import("./lib/maintain");
+  const { stayAwake } = await import("./lib/awake");
+  setInterval(() => stayAwake().catch(() => {}), Number(process.env.AWAKE_MS || 600_000)).unref();
   let running = 0;
   setInterval(async () => {
     if (running >= 3) return; // a slow video must not hold up everyone else

@@ -11,8 +11,8 @@ export const instagram: Adapter = {
   id: "instagram", name: "Instagram", note: "Needs a free Business or Creator account",
   ready: () => !!(env("INSTAGRAM_CLIENT_ID") && env("INSTAGRAM_CLIENT_SECRET")),
   post: { maxText: 2200, media: "required", accepts: ["image", "video"], photos: 10 },
-  auth: {
-    url: ({ state, redirect }) => at(`https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: env("INSTAGRAM_CLIENT_ID"), redirect_uri: redirect, response_type: "code", state, scope: "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_comments" })}`),
+  auth: { picks: true,
+    url: ({ state, redirect, another }) => at(`https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: env("INSTAGRAM_CLIENT_ID"), redirect_uri: redirect, response_type: "code", state, scope: "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_comments", ...(another ? { force_reauth: "true" } : {}) })}`),
     async exchange({ code, redirect }) {
       const r = await (await call("https://api.instagram.com/oauth/access_token", { form: { client_id: env("INSTAGRAM_CLIENT_ID"), client_secret: env("INSTAGRAM_CLIENT_SECRET"), grant_type: "authorization_code", redirect_uri: redirect, code: code.replace(/#_$/, "") } })).json();
       const short = (r.data?.[0] ?? r).access_token as string;

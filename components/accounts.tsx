@@ -1,16 +1,18 @@
 import { disconnectAccount } from "@/app/actions";
 import { Mark } from "@/components/mark";
 import { ConnectButton } from "@/components/ui";
-import type { Account } from "@/lib/accounts";
+import { MAX_PER_PLATFORM, type Account } from "@/lib/accounts";
+import type { Adapter } from "@/lib/adapters/types";
 import { getT } from "@/lib/i18n";
-import { PLATFORMS } from "@/lib/platforms";
-/** Connected first, then what can be added now, then what is still to come. */
+import { platform, PLATFORMS } from "@/lib/platforms";
+/** Every connected account, then what can be added now, then what is still to come. */
 export async function AccountLists({ accounts }: { accounts: Account[] }) {
-  const t = await getT(), has = (id: string) => accounts.find((a) => a.platform === id);
-  const groups = [["", PLATFORMS.filter((p) => has(p.id))], ["Add an account", PLATFORMS.filter((p) => !has(p.id) && p.ready())], ["Coming soon", PLATFORMS.filter((p) => !has(p.id) && !p.ready())]] as const;
-  return <>{groups.map(([title, list]) => list.length > 0 && <section key={title}>{title && <h2 className="cap">{t(title)}</h2>}<ul className="group rows accounts">
-    {list.map((p) => { const a = has(p.id), ready = p.ready(), ending = a?.expires_at && !p.tokens?.refresh && +new Date(a.expires_at) < Date.now() + 7 * 86400_000;
-      return <li key={p.id} className={a || ready ? "" : "soon"}><Mark id={p.id} /><div className="name"><strong>{t(p.name)}</strong><span>{!a ? t(p.note) : a.reconnect ? t("Please connect again") : ending ? t("Connect again soon") : a.handle}</span></div>
-        {ready && (!a || a.reconnect || ending) && <ConnectButton platform={p.id} name={t(p.name)} label={a ? "Reconnect" : "Connect"} servers={p.servers} form={p.form && { help: p.form.help, open: p.form.open, openLabel: p.form.openLabel, fields: p.form.fields }} />}
-        {a && <form action={disconnectAccount}><input type="hidden" name="id" value={a.id} /><button className="link">{t("Disconnect")}</button></form>}</li>; })}</ul></section>)}</>;
+  const t = await getT(), count = (id: string) => accounts.filter((a) => a.platform === id).length;
+  const button = (p: Adapter, label: string) => <ConnectButton platform={p.id} name={t(p.name)} label={label} servers={p.servers} form={p.form && { help: p.form.help, open: p.form.open, openLabel: p.form.openLabel, fields: p.form.fields }} />;
+  const mine = PLATFORMS.flatMap((p) => accounts.filter((a) => a.platform === p.id)), add = PLATFORMS.filter((p) => p.ready() && count(p.id) < (p.id === "demo" ? 1 : MAX_PER_PLATFORM)).sort((a, b) => Math.min(1, count(a.id)) - Math.min(1, count(b.id))), soon = PLATFORMS.filter((p) => !p.ready() && !count(p.id));
+  return <>{mine.length > 0 && <section><ul className="group rows accounts">{mine.map((a) => { const p = platform(a.platform)!, ending = a.expires_at && !(p.tokens?.refresh && (p.tokens.own || a.refresh_enc)) && +new Date(a.expires_at) < Date.now() + 7 * 86400_000;
+      return <li key={a.id}><Mark id={p.id} /><div className="name"><strong>{t(p.name)}</strong><span>{a.handle}</span>{(a.reconnect || ending) && <span className="warn">{t(a.reconnect ? "Please connect again" : "Connect again soon")}</span>}</div>
+        {p.ready() && (a.reconnect || ending) && button(p, "Reconnect")}<form action={disconnectAccount}><input type="hidden" name="id" value={a.id} /><button className="link" aria-label={`${t("Disconnect")} ${a.handle}`}>{t("Disconnect")}</button></form></li>; })}</ul></section>}
+    <section><h2 className="cap">{t("Add an account")}</h2><ul className="group rows accounts">{add.map((p) => { const more = count(p.id) > 0; return <li key={p.id}><Mark id={p.id} /><div className="name"><strong>{t(p.name)}</strong><span>{more && p.auth && !p.auth.picks ? t("First sign in to your other account on {p}.", { p: p.name }) : t(p.note)}</span></div>{button(p, more ? "Add another" : "Connect")}</li>; })}</ul></section>
+    {soon.length > 0 && <section><h2 className="cap">{t("Coming soon")}</h2><ul className="group rows accounts">{soon.map((p) => <li key={p.id} className="soon"><Mark id={p.id} /><div className="name"><strong>{t(p.name)}</strong><span>{t(p.note)}</span></div></li>)}</ul></section>}</>;
 }

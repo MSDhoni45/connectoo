@@ -13,7 +13,7 @@ Portals change often, so button names may differ slightly.
 2. At render.com sign in with GitHub, choose **New, Blueprint**, pick the repository and press **Apply**. It makes the website and a starter database.
 3. **Within 30 days, move to a lasting database.** Render's free database stops working 30 days after it is made and is deleted 14 days later, with no backups. Copy the data to another Postgres (Neon has a free plan), then add its connection string in Render as `DATABASE_URL`. It takes over from the starter one, but it does not copy the data for you.
 4. When it is live, open **Environment** in Render to see `SETUP_CODE`, and keep a private copy of `ENCRYPTION_KEY`.
-5. Free servers sleep after 15 quiet minutes, so scheduled posts would wait. A free service such as cron-job.org can open `YOUR-SITE/api/ping` every 10 minutes to keep it awake.
+5. Free servers sleep after 15 quiet minutes. Connectoo keeps itself awake while a post is due within two days, up to 300 hours in 30 days, because all your free Render sites share 750 hours a month. Change this on the owner page under **Keep the site awake**. A paid Render plan never sleeps.
 
 Limits of the free setup: photos up to 8 MB, videos up to 25 MB, about 500 MB of waiting files in total. Render says free servers are not meant for serious production use, so move to a paid server when many people use it.
 
@@ -32,6 +32,16 @@ Limits of the free setup: photos up to 8 MB, videos up to 25 MB, about 500 MB of
 On that page you paste the keys from the steps below. Each platform turns on for everyone as soon as you save its keys. (You can still use `.env` instead.)
 
 Back up the database regularly. Keep the backup and the encryption key in different places.
+
+### Your own domain
+
+1. Buy a domain, for example at Namecheap, Porkbun or Cloudflare.
+2. In Render, open the site, then **Settings, Custom Domains**, and add it. Free sites can use one.
+3. Where you bought it, add the records Render shows. For a main domain that is an ALIAS or ANAME record to your `.onrender.com` address, or an A record to the number Render gives. For `www` it is a CNAME. Remove any AAAA records.
+4. When Render says it is verified, add `APP_URL` under **Environment** with the new address, for example `https://yourdomain.com`.
+5. Add the new redirect address in every platform app you made. Old links lead to the new address by themselves, but people must sign in again and add the new link to their AI app. Mastodon needs nothing from you.
+
+Do this before you ask Google and Meta for approval, because they check the address.
 
 **Bluesky, Mastodon, Telegram and Discord need no keys.** They work as soon as the site is online. The steps below are only for the other platforms.
 
@@ -85,6 +95,14 @@ Reasons for the form:
 - `instagram_business_content_publish`: *Publishes a photo or video that the user wrote or reviewed and approved.*
 - `instagram_business_manage_comments`: *Shows comments on the user's own posts, sends replies the user approved, and hides a comment when the user presses Hide.*
 
+### Facebook Pages
+
+Facebook lets apps post to Pages, not to personal profiles.
+1. At https://developers.facebook.com, create an app that can manage Pages and add **Facebook Login**.
+2. Add the redirect address `YOUR-SITE/connect/facebook/callback`.
+3. Ask for `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_manage_posts` and `pages_manage_engagement`.
+4. Paste the app ID and app secret on the owner page. It works for people you add to the app until Meta approves it.
+
 ### Threads
 
 1. At https://developers.facebook.com, create an app with the use case **Access the Threads API**.
@@ -92,6 +110,11 @@ Reasons for the form:
 3. Turn on `threads_basic`, `threads_content_publish`, `threads_read_replies`, `threads_manage_replies` and `threads_manage_insights`.
 4. Put the **Threads** app ID and secret in `THREADS_CLIENT_ID` and `THREADS_CLIENT_SECRET`, or paste them on the owner page.
 5. Add your own Threads account as a tester. Everyone else must wait for Meta's review.
+
+## TikTok and Pinterest
+
+- **TikTok:** at https://developers.tiktok.com create an app with **Login Kit** and the **Content Posting API**, the redirect address `YOUR-SITE/connect/tiktok/callback` and the permissions `user.info.basic` and `video.upload`. Videos arrive in the person's TikTok inbox. They add the words and post there.
+- **Pinterest:** at https://developers.pinterest.com create an app with the redirect address `YOUR-SITE/connect/pinterest/callback`. With trial access only you can see the Pins, so ask for standard access. People reconnect every 30 days.
 
 ## 6. X (optional, costs money)
 

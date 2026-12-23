@@ -96,6 +96,15 @@ export async function cancelPost(userId: string, id: string) {
   if (!rows.length) throw new UserError("This post can no longer be cancelled.");
 }
 
+export const NO_REPEAT = "X does not allow the same post from several of your accounts. Write different text for each one.";
+export const sameWords = (t: string) => t.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** X forbids saying the same thing, or sharing the same post, from several accounts one person runs. */
+async function repeated(p: Post) {
+  if (p.platform !== "x") return false;
+  const others = await q<Post>(`SELECT p.* FROM posts p JOIN accounts a ON a.id = p.account_id WHERE p.user_id = $1 AND a.platform = 'x' AND p.account_id <> $2
+    AND p.status IN ('scheduled','publishing','published','check') AND p.updated_at > now() - interval '30 days'`, [p.user_id, p.account_id]);
+  return others.some((o) => (p.target_id ? o.target_id === p.target_id && o.kind === p.kind : !o.target_id && !!sameWords(p.content) && sameWords(o.content) === sameWords(p.content)));
+}
 /** Called ONLY from the website, never from an AI tool. The version must match what the person saw on screen. */
 export async function approvePost(userId: string, id: string, version: number) {
   if (postingPaused()) throw new UserError("Posting is paused for everyone right now. Please try later.");
@@ -104,6 +113,7 @@ export async function approvePost(userId: string, id: string, version: number) {
   if (p.status !== "waiting" || p.version !== version) throw new UserError(changed);
   const problem = await missing(p);
   if (problem) throw new UserError(problem);
+  if (await repeated(p)) throw new UserError(NO_REPEAT);
   await context(userId, p.account_id); // tells them now, not later, if the account needs reconnecting
   if (!(await withinLimit(`post:${userId}`, DAILY_POST_LIMIT, 86400))) throw new UserError(msg("You reached today's limit of {n} posts.", { n: DAILY_POST_LIMIT }));
   const rows = await q(`UPDATE posts SET status = 'scheduled', scheduled_at = CASE WHEN scheduled_at > now() THEN scheduled_at ELSE now() END, updated_at = now()
@@ -128,7 +138,7 @@ export async function publishDue(onlyId?: string) {
     done++;
     const [p] = await q<Post>(`${SELECT} WHERE p.id = $1`, [due.id]);
     if (!p) continue;
-    let url: string | undefined, ref: string | undefined, note: string | null = null;
+    let url: string | undefined, ref: string | undefined, note: string | null = null, todo: string | undefined;
     try {
       const problem = await missing(p);
       if (problem) throw new PublishError(problem, true);
@@ -142,7 +152,7 @@ export async function publishDue(onlyId?: string) {
         else if (p.kind !== "post") url = (await spec.acts![p.kind]!.run({ id: p.target_id!, url: p.options.link! }, p.content, c))?.url ?? p.options.link;
         else {
           const files = media ? [media, ...((await Promise.all((p.options.more ?? []).map((id) => getMedia(id, p.user_id)))).filter(Boolean) as Media[])] : [];
-          ({ url, ref } = await spec.publish!({ id: p.id, text: p.content, options: p.options, media, files }, c));
+          ({ url, ref, note: todo } = await spec.publish!({ id: p.id, text: p.content, options: p.options, media, files }, c));
           // The post is live now, so a problem with its first comment must not make it look unsent.
           if (p.options.first && spec.first && ref && !p.options.story) await spec.first(ref, p.options.first, c).catch(() => { note = "The post is live, but its first comment did not go through."; });
         }
@@ -154,7 +164,7 @@ export async function publishDue(onlyId?: string) {
         [p.id, known && e.certain ? "failed" : "check", known ? e.message : "Something went wrong. Check the account before posting again."]);
       continue;
     }
-    await q(`UPDATE posts SET status = 'published', external_url = $2, external_ref = $3, published_at = now(), error = $4, updated_at = now() WHERE id = $1`, [p.id, url ?? null, ref ?? null, note]);
+    await q(`UPDATE posts SET status = 'published', external_url = $2, external_ref = $3, published_at = now(), error = $4, updated_at = now() WHERE id = $1`, [p.id, url ?? null, ref ?? null, note ?? todo ?? null]);
   }
   return done;
 }

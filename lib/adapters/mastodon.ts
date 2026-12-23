@@ -13,11 +13,12 @@ const REDIRECT = () => `${APP_URL}/connect/mastodon/callback`;
 /** Each server gives this site its own keys, once, without anyone's approval. */
 async function client(server: string) {
   if (!SERVERS.includes(server)) throw new UserError("Choose your server from the list.");
-  const saved = async () => { const [r] = await q(`SELECT * FROM app_servers WHERE host = $1`, [server]); return r && { client_id: r.client_id as string, client_secret: unseal(r.secret_enc, `server:${server}`) }; };
+  const place = `${server} ${new URL(APP_URL).host}`; // the keys only work for one address of this site
+  const saved = async () => { const [r] = await q(`SELECT * FROM app_servers WHERE host = $1`, [place]); return r && { client_id: r.client_id as string, client_secret: unseal(r.secret_enc, `server:${server}`) }; };
   const old = await saved();
   if (old) return old;
   const a = await (await call(`https://${server}/api/v1/apps`, { form: { client_name: APP_NAME, redirect_uris: REDIRECT(), scopes: SCOPE, website: APP_URL } })).json();
-  await q(`INSERT INTO app_servers VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [server, a.client_id, seal(a.client_secret, `server:${server}`)]);
+  await q(`INSERT INTO app_servers VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [place, a.client_id, seal(a.client_secret, `server:${server}`)]);
   return (await saved())!;
 }
 const home = (externalId: string) => { const s = externalId.split("/")[0]; if (!SERVERS.includes(s)) throw new Error("bad server"); return `https://${s}`; };
@@ -37,8 +38,8 @@ export const mastodon: Adapter = {
   id: "mastodon", name: "Mastodon", note: "Free and open to everyone",
   ready: () => true, servers: SERVERS,
   post: { maxText: 500, media: "optional", accepts: ["image", "video"], photos: 4 },
-  auth: {
-    async url({ state, challenge, redirect, server }) { const { client_id } = await client(server ?? ""); return at(`https://${server}/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, scope: SCOPE, state, code_challenge: challenge, code_challenge_method: "S256" })}`); },
+  auth: { picks: true,
+    async url({ state, challenge, redirect, server, another }) { const { client_id } = await client(server ?? ""); return at(`https://${server}/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id, redirect_uri: redirect, scope: SCOPE, state, code_challenge: challenge, code_challenge_method: "S256", ...(another ? { force_login: "true" } : {}) })}`); },
     async exchange({ code, verifier, redirect, server }) {
       const t = await (await call(`https://${server}/oauth/token`, { form: { ...(await client(server ?? "")), grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirect } })).json();
       const me = await (await call(`https://${server}/api/v1/accounts/verify_credentials`, { token: t.access_token })).json();

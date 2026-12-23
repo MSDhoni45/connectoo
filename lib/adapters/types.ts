@@ -3,6 +3,7 @@ import type { Media } from "../media";
 export type Options = { title?: string; visibility?: "private" | "unlisted" | "public"; kids?: boolean; ai?: boolean; link?: string; /** more photos, after the first */ more?: string[]; first?: string; story?: boolean }
 export type Stats = { likes?: number; comments?: number; shares?: number; views?: number };
 export type Tokens = { access: string; refresh?: string; expiresIn?: number };
+type Found = Tokens & { externalId: string; handle: string };
 export type Ctx = { token: string; externalId: string };
 export type Comment = { id: string; author: string; text: string; on: string; at?: string };
 /** To add a platform: write one of these and list it in lib/platforms.ts. */
@@ -18,12 +19,14 @@ export type Adapter = {
   /** For platforms that connect with something the person pastes in, not a sign-in page. */
   form?: { help: string; open: string; openLabel: string; fields: { key: string; label: string; hint: string; secret?: boolean }[]; connect: (v: Record<string, string>) => Promise<Tokens & { externalId: string; handle: string }> };
   /** Keeping access alive and handing it back. `own` means the access key renews itself. */
-  tokens?: { refresh?: (t: { access: string; refresh?: string }) => Promise<Tokens>; revoke?: (t: { access: string; refresh?: string }, externalId: string) => Promise<void>; own?: boolean };
+  tokens?: { refresh?: (t: { access: string; refresh?: string }) => Promise<Tokens>; revoke?: (t: { access: string; refresh?: string }, externalId: string) => Promise<void>; own?: boolean; /** Handing back one key cancels the person's other accounts too. */ shared?: boolean };
   auth?: {
-    url: (a: { state: string; challenge: string; redirect: string; server?: string }) => string | Promise<string>;
-    exchange: (a: { code: string; verifier: string; redirect: string; server?: string }) => Promise<Tokens & { externalId: string; handle: string }>;
+    url: (a: { state: string; challenge: string; redirect: string; server?: string; /** They already have one here, so let them choose another. */ another?: boolean }) => string | Promise<string>;
+    exchange: (a: { code: string; verifier: string; redirect: string; server?: string }) => Promise<Found | Found[]>;
+    /** This platform always offers a choice of account. For the others we tell people to switch first. */
+    picks?: boolean;
   };
-  publish?: (p: { id: string; text: string; options: Options; media: Media | null; files: Media[] }, c: Ctx) => Promise<{ url?: string; ref?: string }>;
+  publish?: (p: { id: string; text: string; options: Options; media: Media | null; files: Media[] }, c: Ctx) => Promise<{ url?: string; ref?: string; /** what the person still has to do */ note?: string }>;
   /** Adds the first comment under the person's own new post. */
   first?: (ref: string, text: string, c: Ctx) => Promise<void>;
   stats?: (refs: string[], c: Ctx) => Promise<Record<string, Stats>>;

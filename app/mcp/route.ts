@@ -35,7 +35,7 @@ function build(userId: string, appName: string) {
   const video = { title: z.string().max(100).optional().describe("YouTube only"), visibility: z.enum(["private", "unlisted", "public"]).optional().describe("YouTube only. Private unless the user says otherwise.") };
   const read = { readOnlyHint: true, openWorldHint: false };
   const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
-  server.registerTool("list_accounts", { description: "List the user's connected accounts.", inputSchema: {}, annotations: read },
+  server.registerTool("list_accounts", { description: "List the user's connected accounts. People can have several accounts on one platform, so use the name to pick the right one and ask if it is not clear. Never send the same text to several X accounts: X forbids it.", inputSchema: {}, annotations: read },
     run(async () => ({ connect_more_at: `${APP_URL}/accounts`, accounts: (await listAccounts(userId)).map((a) => { const p = platform(a.platform);
       return { account_id: a.id, platform: a.platform, name: a.handle, needs_reconnecting: a.reconnect, can_post: !!p?.post, needs: p?.post?.media === "required" ? p.post.accepts : [], max_text: p?.post?.maxText, can_read_and_reply_to_comments: !!p?.comments, can_add_first_comment: !!p?.first, can_do_on_other_posts: Object.keys(p?.acts ?? {}) }; }) })));
   server.registerTool("create_draft", { description: "Write a post and ask the user to approve it. Does not publish. Leave out scheduled_at to post as soon as it is approved, or set use_queue to take the user's next free posting time. To post in several places, make one draft per account. You cannot attach photos or videos: the user adds them on the approval page.",

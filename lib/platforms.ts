@@ -1,6 +1,9 @@
 import { bluesky } from "./adapters/bluesky";
 import { calendly } from "./adapters/calendly";
 import { discord } from "./adapters/discord";
+import { facebook } from "./adapters/facebook";
+import { pinterest } from "./adapters/pinterest";
+import { tiktok } from "./adapters/tiktok";
 import { youtube } from "./adapters/google";
 import { instagram } from "./adapters/instagram";
 import { linkedin } from "./adapters/linkedin";
@@ -26,5 +29,5 @@ const demo: Adapter = {
   first: async () => {},
   acts: { like: { max: 0, run: async () => {} }, comment: { max: 1000, run: async () => {} }, share: { max: 3000, run: async () => {} } },
 };
-export const PLATFORMS: Adapter[] = [bluesky, mastodon, telegram, discord, linkedin, instagram, threads, youtube, x, calendly, demo];
+export const PLATFORMS: Adapter[] = [bluesky, mastodon, telegram, discord, linkedin, instagram, facebook, threads, youtube, tiktok, pinterest, x, calendly, demo];
 export const platform = (id: string) => PLATFORMS.find((p) => p.id === id);

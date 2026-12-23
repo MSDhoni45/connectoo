@@ -7,16 +7,17 @@ import { cookies } from "next/headers";
 import { LANGS } from "@/lib/languages";
 import { claimOwner, FIELDS, loadSettings, saveSettings } from "@/lib/settings";
 import { q, withinLimit } from "@/lib/db";
+import { addSaved, removeSaved } from "@/lib/saved";
 import { nextSlot, saveQueue } from "@/lib/queue";
 import { env, showLoginLink } from "@/lib/config";
 import { removeApp } from "@/lib/oauth";
-import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect, saveAccount } from "@/lib/accounts";
+import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect, listAccounts, saveAccount } from "@/lib/accounts";
 import { googleLogin, googleReady } from "@/lib/adapters/google";
 import type { Options } from "@/lib/adapters/types";
-import { platform } from "@/lib/platforms";
+import { platform, type Post } from "@/lib/platforms";
 import { sendLoginEmail } from "@/lib/email";
 import type { Act } from "@/lib/links";
-import { approvePost, cancelPost, createPost, draftAct, draftReply, hideComment, editPost, getPost, missing, publishDue, UserError } from "@/lib/posts";
+import { approvePost, cancelPost, createPost, draftAct, draftReply, hideComment, editPost, getPost, missing, NO_REPEAT, publishDue, sameWords, UserError } from "@/lib/posts";
 
 export type State = { error?: string; link?: string; sent?: boolean; ok?: number };
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -83,7 +84,7 @@ export async function connect(_: State, f: FormData): Promise<State> {
   const server = p.servers ? text(f, "server") : null;
   if (server !== null && !p.servers!.includes(server)) return { error: "Choose your server from the list." };
   let to: string;
-  try { to = await p.auth.url({ ...(await beginOAuth(id, u.id, "/accounts", server)), redirect: callbackUrl(id), server: server ?? undefined }); }
+  try { to = await p.auth.url({ ...(await beginOAuth(id, u.id, "/accounts", server)), redirect: callbackUrl(id), server: server ?? undefined, another: (await listAccounts(u.id)).some((a) => a.platform === id && !a.reconnect) }); }
   catch (e) { if (e instanceof UserError) return { error: e.message }; throw e; }
   redirect(to);
 }
@@ -102,10 +103,11 @@ async function approveAndGo(userId: string, id: string, version: number) {
   after(() => publishDue(id).catch(() => console.error("publish failed to start"))); // the page does not wait for long uploads
 }
 
+const noRepeats = (made: Post[]) => { const x = made.filter((p) => p.platform === "x").map((p) => sameWords(p.content)); if (new Set(x).size < x.length) throw new UserError(NO_REPEAT); };
 export async function compose(_: State, f: FormData): Promise<State> {
   const u = await requireUser();
   return guard(async () => {
-    const ids = [...new Set(f.getAll("account").map(String))].slice(0, 10);
+    const ids = [...new Set(f.getAll("account").map(String))].slice(0, 40);
     if (!ids.length) throw new UserError("Choose at least one account.");
     const made = [], draft = text(f, "intent") === "draft", mode = text(f, "mode"), when = mode === "queue" && !draft ? await nextSlot(u.id, text(f, "tz")) : text(f, "when") || null;
     try {
@@ -115,10 +117,32 @@ export async function compose(_: State, f: FormData): Promise<State> {
         const problem = draft ? null : await missing(p);
         if (problem) throw new UserError(problem);
       }
+      if (!draft) noRepeats(made);
     } catch (e) { for (const p of made) await q(`DELETE FROM posts WHERE id = $1`, [p.id]); throw e; }
     if (draft) return;
     // The person wrote it and pressed the button themselves, so that is the approval.
     for (const p of made) await approveAndGo(u.id, p.id, p.version);
+  });
+}
+export async function saveItem(_: State, f: FormData): Promise<State> { const u = await requireUser(); return guard(() => addSaved(u.id, { kind: text(f, "kind"), name: text(f, "name"), text: text(f, "text"), ids: f.getAll("account").map(String) })); }
+export async function removeItem(f: FormData) { const u = await requireUser(); await removeSaved(u.id, text(f, "id")); revalidatePath("/app"); }
+/** Many posts from one paste. The person sees the whole list and presses the button, so that is the approval. */
+export async function addMany(_: State, f: FormData): Promise<State> {
+  const u = await requireUser("/calendar");
+  return guard(async () => {
+    const ids = [...new Set(f.getAll("account").map(String))]; let list: { text: string; when: string | null }[] = [];
+    try { list = JSON.parse(text(f, "posts")); } catch {}
+    if (!ids.length) throw new UserError("Choose at least one account.");
+    if (!Array.isArray(list) || !list.length) throw new UserError("Write something first.");
+    if (list.length * ids.length > 50) throw new UserError("You can add up to 50 posts at a time, counting each account.");
+    const made: Post[] = [], sent = new Set<string>();
+    try {
+      for (const x of list) { const when = x.when ? String(x.when) : await nextSlot(u.id, text(f, "tz")), these: Post[] = [];
+        if (x.when && !(Date.parse(when) > Date.now())) throw new UserError("That time is in the past.");
+        for (const accountId of ids) { const p = await createPost(u.id, { accountId, content: String(x.text ?? ""), when, source: "you" }); made.push(p); these.push(p); const problem = await missing(p); if (problem) throw new UserError(problem); }
+        noRepeats(these); }
+      for (const p of made) { await approvePost(u.id, p.id, p.version); sent.add(p.id); }
+    } catch (e) { for (const p of made) if (!sent.has(p.id)) await q(`DELETE FROM posts WHERE id = $1`, [p.id]); throw e; }
   });
 }
 export async function approve(_: State, f: FormData): Promise<State> {

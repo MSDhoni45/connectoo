@@ -1,5 +1,5 @@
 /** Plain letter marks. Platform logos have their own rules, so we do not copy them. */
-const MARKS: Record<string, string> = { linkedin: "in", instagram: "ig", x: "X", youtube: "yt", calendly: "31", demo: "oo", bluesky: "bs", mastodon: "m", telegram: "tg", discord: "dc", threads: "th" };
+const MARKS: Record<string, string> = { linkedin: "in", instagram: "ig", x: "X", youtube: "yt", calendly: "31", demo: "oo", bluesky: "bs", mastodon: "m", telegram: "tg", discord: "dc", threads: "th", facebook: "fb", tiktok: "tt", pinterest: "pn" };
 export const Mark = ({ id }: { id: string }) => <span className="mark" data-p={id} aria-hidden="true">{MARKS[id]}</span>;
 export const Rings = ({ className }: { className?: string }) => <svg className={className} viewBox="80 146 352 220" fill="none" strokeWidth="44" aria-hidden="true">
   <circle cx="190" cy="256" r="88" stroke="var(--ring)" /><circle cx="322" cy="256" r="88" stroke="var(--ring2)" /><path d="M190 168a88 88 0 0 1 88 88" stroke="var(--ring)" /></svg>;

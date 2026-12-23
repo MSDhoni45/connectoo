@@ -4,7 +4,7 @@ import { hash, newId, safeNext, secret } from "./auth";
 import { APP_URL } from "./config";
 import { seal, unseal } from "./crypto";
 import { q } from "./db";
-import { PublishError, UserError } from "./errors";
+import { msg, PublishError, UserError } from "./errors";
 import { platform } from "./platforms";
 import type { Ctx, Tokens } from "./adapters/types";
 
@@ -31,14 +31,24 @@ export async function finishOAuth(purpose: string, state: string | null, userId:
 export const callbackUrl = (id: string) => `${APP_URL}/connect/${id}/callback`;
 
 const expiry = (t: Tokens) => (t.expiresIn ? new Date(Date.now() + t.expiresIn * 1000).toISOString() : null);
-export async function saveAccount(userId: string, platformId: string, t: Tokens & { externalId: string; handle: string }) {
-  const [old] = await q<Account>(`SELECT * FROM accounts WHERE user_id = $1 AND platform = $2`, [userId, platformId]);
-  if (old?.external_id && old.external_id !== t.externalId) throw new UserError("That is a different account. Disconnect the old one first.");
-  const id = old?.id ?? newId("acc");
-  await q(`INSERT INTO accounts (id, user_id, platform, handle, external_id, access_enc, refresh_enc, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-    ON CONFLICT (id) DO UPDATE SET handle = excluded.handle, external_id = excluded.external_id, access_enc = excluded.access_enc, refresh_enc = excluded.refresh_enc,
-      expires_at = excluded.expires_at, reconnect = false, checked_at = now(), locked_until = NULL`,
-    [id, userId, platformId, t.handle, t.externalId, seal(t.access, id), t.refresh ? seal(t.refresh, id) : null, expiry(t)]);
+/** Nobody needs more than this, and it keeps one person from filling the site. */
+export const MAX_PER_PLATFORM = 10, MAX_ACCOUNTS = 40;
+type Found = Tokens & { externalId: string; handle: string };
+/** One sign-in can bring several accounts, such as every Facebook Page someone runs. Known ones are refreshed, new ones added. */
+export async function saveAccount(userId: string, platformId: string, found: Found | Found[]) {
+  const mine = await listAccounts(userId), same = mine.filter((a) => a.platform === platformId), name = platform(platformId)?.name ?? "";
+  let room = Math.min(MAX_PER_PLATFORM - same.length, MAX_ACCOUNTS - mine.length), saved = 0;
+  for (const t of [found].flat()) {
+    const old = same.find((a) => a.external_id === t.externalId);
+    if (!old && room-- <= 0) continue;
+    const id = old?.id ?? newId("acc");
+    await q(`INSERT INTO accounts (id, user_id, platform, handle, external_id, access_enc, refresh_enc, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      ON CONFLICT (id) DO UPDATE SET handle = excluded.handle, access_enc = excluded.access_enc, refresh_enc = excluded.refresh_enc,
+        expires_at = excluded.expires_at, reconnect = false, checked_at = now(), locked_until = NULL`,
+      [id, userId, platformId, t.handle, t.externalId, seal(t.access, id), t.refresh ? seal(t.refresh, id) : null, expiry(t)]);
+    saved++;
+  }
+  if (!saved) throw new UserError(msg("You have the most {p} accounts allowed here. Disconnect one first.", { p: name }));
 }
 export async function connectDemo(userId: string) {
   await q(`INSERT INTO accounts (id, user_id, platform, handle) VALUES ($1, $2, 'demo', '@practice') ON CONFLICT DO NOTHING`, [newId("acc"), userId]);
@@ -93,7 +103,9 @@ async function revoke(a: Account) {
 export async function disconnect(userId: string, accountId: string) {
   const [a] = await q<Account>(`SELECT * FROM accounts WHERE id = $1 AND user_id = $2`, [accountId, userId]);
   if (!a) return;
-  await revoke(a);
+  // Google cancels everything a person allowed at once, so wait until their last channel here is disconnected.
+  const shared = platform(a.platform)?.tokens?.shared && (await listAccounts(userId)).some((x) => x.id !== a.id && x.platform === a.platform && !x.reconnect);
+  if (!shared) await revoke(a);
   await q(`DELETE FROM accounts WHERE id = $1`, [a.id]);
 }
 export async function deleteUser(userId: string) {

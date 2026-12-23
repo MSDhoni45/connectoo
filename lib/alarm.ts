@@ -7,6 +7,7 @@ import { q } from "./db";
  */
 const FILE = "state/next.txt", SWEEP = 30 * 60_000;
 const memory = ((globalThis as unknown as { __alarm?: { next: number; checked: number; set: number } }).__alarm ??= { next: 0, checked: 0, set: 0 });
+export const nextDue = () => memory.next;
 export async function setAlarm() {
   const mine = ++memory.set;
   const [r] = await q<{ at: Date | null }>(`SELECT min(scheduled_at) AS at FROM posts WHERE status = 'scheduled'`);

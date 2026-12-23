@@ -20,7 +20,7 @@ export default async function Page() {
       <div className="group"><BestTime items={known.map((r) => ({ iso: new Date(r.published_at).toISOString(), score: score(r.stats) }))} /></div>
       <h2 className="cap">{t("Best posts first")}</h2><ul className="group rows posts">{top.map((r) => <li key={r.id}><Mark id={r.platform} /><div className="name"><p className="content">{r.content || t(platform(r.platform)?.name ?? "")}</p>
         <p className="meta">{KINDS.filter(([k]) => r.stats![k] !== undefined).map(([k, label]) => <span key={k}><b>{n(r.stats![k]!)}</b> {t(label)}</span>)}</p>
-        <p className="meta"><LocalTime iso={new Date(r.published_at).toISOString()} />{r.external_url && <a href={r.external_url} target="_blank" rel="noreferrer">{t("View")}</a>}<Link href={`/app?again=${r.id}`}>{t("Use again")}</Link></p></div></li>)}</ul></>}
+        <p className="meta"><span>{r.handle}</span><LocalTime iso={new Date(r.published_at).toISOString()} />{r.external_url && <a href={r.external_url} target="_blank" rel="noreferrer">{t("View")}</a>}<Link href={`/app?again=${r.id}`}>{t("Use again")}</Link></p></div></li>)}</ul><p><a className="btn quiet wide" href="/insights/file" download>{t("Download as a table")}</a></p></>}
     {failed && <p className="fine">{t("Some numbers could not be updated just now.")}</p>}
   </div></Shell>;
 }

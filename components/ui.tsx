@@ -1,8 +1,11 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { approve, becomeOwner, cancel, compose, connect, edit, hide, login, password, reply, retry, saveKeys, verify, type State } from "@/app/actions";
 import { useT } from "@/components/language";
+import { island } from "@/components/island";
+import { GroupSheet, WordsSheet } from "@/components/sheet";
+import type { Group, Words } from "@/lib/saved";
 import { Icon, Mark } from "@/components/mark";
 import type { Act } from "@/lib/links";
 import { upload } from "@vercel/blob/client";
@@ -104,7 +107,7 @@ const Story = ({ on }: { on?: boolean }) => { const { t } = useT(); return <labe
 const First = ({ text }: { text?: string }) => { const { t } = useT(); return <div className="field"><label htmlFor="first">{t("First comment (optional)")}</label><textarea id="first" name="first" rows={1} maxLength={1000} defaultValue={text} placeholder={t("Good for links and hashtags")} /></div>; };
 const localInput = (iso: string) => { const d = new Date(iso); return new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
-export function Composer({ accounts, start }: { accounts: Spec[]; start: { content: string; local: string } }) {
+export function Composer({ accounts, saved, start }: { accounts: Spec[]; saved: { groups: Group[]; texts: Words[] }; start: { content: string; local: string } }) {
   const { t } = useT();
   const [s, act, busy] = useActionState(compose, none);
   const [picked, setPicked] = useState<string[]>([accounts[0].id]);
@@ -112,26 +115,30 @@ export function Composer({ accounts, start }: { accounts: Spec[]; start: { conte
   const [each, setEach] = useState(false), [own, setOwn] = useState<Record<string, string>>({}), [tz, setTz] = useState("UTC");
   const [media, setMedia] = useState<string[]>([]), [uploading, setUploading] = useState(false), [round, setRound] = useState(0);
   useEffect(() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
-  useEffect(() => { if (s.ok) { setContent(""); setWhen("now"); setLocal(""); setMedia([]); setEach(false); setOwn({}); setRound((r) => r + 1); } }, [s.ok]);
+  const [sheet, setSheet] = useState<"groups" | "texts" | null>(null), last = useRef("");
+  useEffect(() => { if (s.ok) { island(t(last.current === "draft" ? "Draft saved" : when === "later" ? "Scheduled" : when === "queue" ? "Added to your queue" : "On its way"), chosen.map((a) => a.platform)); setContent(""); setWhen("now"); setLocal(""); setMedia([]); setEach(false); setOwn({}); setRound((r) => r + 1); } }, [s.ok]);
   const [cleared, clear] = useState<State>(none); // an old error goes away once the person changes something
-  const chosen = accounts.filter((a) => picked.includes(a.id)), split = each && chosen.length > 1, words = (a: Spec) => (split ? own[a.id] ?? content : content);
+  const chosen = accounts.filter((a) => picked.includes(a.id)), twin = (a: Spec) => accounts.some((b) => b.id !== a.id && b.platform === a.platform), label = (a: Spec) => (twin(a) ? `${t(a.name)} ${a.handle}` : t(a.name)), split = each && chosen.length > 1, words = (a: Spec) => (split ? own[a.id] ?? content : content);
   const limit = Math.min(...chosen.map((a) => a.max)), count = [...content].length, left = (n: number, max: number) => <span className={n > max ? "count over" : "count"} aria-hidden="true">{max - n}</span>;
   const image = chosen.every((a) => a.image), video = chosen.every((a) => a.video), iso = when === "later" && local ? new Date(local).toISOString() : "", off = busy || uploading || !chosen.length || !(image || video);
-  return (
-    <form action={act} className="compose" key={round}>
-      <fieldset><legend className="cap">{t("Post to")}</legend><div className="apps">{accounts.map((a) => <label key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
+  const same = (ids: string[]) => ids.length === picked.length && ids.every((id) => picked.includes(id)), groups = saved.groups.map((g) => ({ ...g, ids: g.ids.filter((id) => accounts.some((a) => a.id === id)) })).filter((g) => g.ids.length);
+  return (<>
+    <form action={act} className="compose" key={round} onSubmit={(e) => { last.current = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? ""; }}>
+      <fieldset><legend className="cap">{t("Post to")}</legend>
+      {accounts.length > 1 && <div className="chips"><button type="button" aria-pressed={same(accounts.map((a) => a.id))} onClick={() => setPicked(same(accounts.map((a) => a.id)) ? [] : accounts.map((a) => a.id))}>{t("All")}</button>{groups.map((g) => <button type="button" key={g.id} aria-pressed={same(g.ids)} onClick={() => setPicked(g.ids)}>{g.name}</button>)}<button type="button" onClick={() => setSheet("groups")}><Icon name="plus" />{t("Groups")}</button></div>}<div className="apps">{accounts.map((a) => <label key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
         onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /><Mark id={a.platform} /><strong>{t(a.name)}</strong><small>{a.handle}</small></label>)}</div></fieldset>
       <div className="group paper">
         <div hidden={split}><div className="between"><label htmlFor="content">{t("What do you want to say?")}</label>{chosen.length > 0 && left(count, limit)}</div>
           <textarea id="content" name="content" className="big" rows={4} maxLength={5000} value={content} onChange={(e) => setContent(e.target.value)} /></div>
-        {split && chosen.map((a) => <div className="field" key={a.id}><div className="between"><label htmlFor={`t-${a.id}`}>{t(a.name)}</label>{left([...words(a)].length, a.max)}</div><textarea id={`t-${a.id}`} name={`text_${a.id}`} rows={3} maxLength={5000} value={words(a)} onChange={(e) => setOwn({ ...own, [a.id]: e.target.value })} /></div>)}
+        {split && chosen.map((a) => <div className="field" key={a.id}><div className="between"><label htmlFor={`t-${a.id}`}>{label(a)}</label>{left([...words(a)].length, a.max)}</div><textarea id={`t-${a.id}`} name={`text_${a.id}`} rows={3} maxLength={5000} value={words(a)} onChange={(e) => setOwn({ ...own, [a.id]: e.target.value })} /></div>)}
+        <button type="button" className="add" onClick={() => setSheet("texts")}><Icon name="post" /><span>{t("Saved texts")}</span></button>
         {chosen.length > 0 && (image || video
           ? <MediaPicker image={image} video={video} fit={chosen.some((a) => a.story)} max={Math.min(...chosen.map((a) => a.photos))} required={chosen.some((a) => a.required)} value={media} onBusy={setUploading} onChange={(ids) => { setMedia(ids); clear(s); }} />
           : <p className="error">{t("These accounts need different things. Please post to them separately.")}</p>)}
       </div>
       {chosen.some((a) => a.details) && <VideoDetails d={{}} />}
       {(chosen.length > 1 || media.length > 0 || chosen.some((a) => a.first)) && <div className="group rows">
-        {chosen.length > 1 && <label className="check"><span>{t("Different text for each platform")}</span><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} /></label>}
+        {chosen.length > 1 && <label className="check"><span>{t("Different text for each account")}</span><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} /></label>}
         {media.length === 1 && chosen.some((a) => a.story) && <Story />}{media.length > 0 && <Ai />}{chosen.some((a) => a.first) && <First />}</div>}
       {chosen.length > 0 && (words(chosen[0]).trim() || media.length > 0) && <Look who={chosen[0]} text={words(chosen[0])} media={media[0] ?? null} />}
       <div className="switch three" role="group" aria-label={t("When?")}>{([["now", "Now"], ["queue", "Queue"], ["later", "Pick a time"]] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={when === k} onClick={() => setWhen(k)}>{t(label)}</button>)}</div>
@@ -142,6 +149,8 @@ export function Composer({ accounts, start }: { accounts: Spec[]; start: { conte
       <button className="btn quiet wide" name="intent" value="draft" formNoValidate disabled={off || !(content.trim() || media.length)}>{t("Save as draft")}</button>
       {s !== cleared && <Err s={s} />}{s.ok && !content && !media.length && <p className="sent" role="status">{t("Done. You can see it under Your posts.")}</p>}
     </form>
+    <GroupSheet open={sheet === "groups"} onClose={() => setSheet(null)} groups={saved.groups} picked={picked} names={chosen.map((a) => a.handle).join(", ")} />
+    <WordsSheet open={sheet === "texts"} onClose={() => setSheet(null)} texts={saved.texts} content={content} onUse={(x) => { const add = (v: string) => (v.trim() ? `${v.trimEnd()}\n\n${x}` : x); setContent(add(content)); if (split) setOwn(Object.fromEntries(chosen.map((a) => [a.id, add(words(a))]))); }} /></>
   );
 }
 
@@ -194,16 +203,16 @@ export function Approval({ id, version, content, timed, when, mine, kind, spec, 
 type ConnectFormSpec = { help: string; open: string; openLabel: string; fields: { key: string; label: string; hint: string; secret?: boolean }[] };
 /** One press where the platform has its own sign-in page. Otherwise a short sheet that says what to paste. */
 export function ConnectButton({ platform, name, label = "Connect", form, servers }: { platform: string; name: string; label?: string; form?: ConnectFormSpec; servers?: string[] }) {
-  const { t } = useT(), [s, act, busy] = useActionState(connect, none), sheet = useRef<HTMLDialogElement>(null);
+  const { t } = useT(), [s, act, busy] = useActionState(connect, none), sheet = useRef<HTMLDialogElement>(null), uid = useId();
   useEffect(() => { if (s.ok) sheet.current?.close(); }, [s.ok]);
   const aria = `${t(label)} ${platform}`;
   if (!form && !servers) return <form action={act}><input type="hidden" name="platform" value={platform} /><button className="btn small" disabled={busy} aria-label={aria}>{busy ? t("Opening…") : t(label)}</button><Err s={s} /></form>;
   return <><button className="btn small" aria-label={aria} onClick={() => sheet.current?.showModal()}>{t(label)}</button>
-    <dialog ref={sheet} aria-labelledby={`h-${platform}`} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}><form action={act} className="stack"><input type="hidden" name="platform" value={platform} />
-      <div className="who"><Mark id={platform} /><h2 id={`h-${platform}`}>{t("Connect {name}", { name })}</h2><button type="button" className="round drop" aria-label={t("Close")} onClick={() => sheet.current?.close()} /></div>
+    <dialog ref={sheet} aria-labelledby={`h-${uid}`} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}><form action={act} className="stack"><input type="hidden" name="platform" value={platform} />
+      <div className="who"><Mark id={platform} /><h2 id={`h-${uid}`}>{t("Connect {name}", { name })}</h2><button type="button" className="round drop" aria-label={t("Close")} onClick={() => sheet.current?.close()} /></div>
       {form && <><p>{t(form.help)}</p><p><a className="more" href={form.open} target="_blank" rel="noreferrer">{t(form.openLabel)}</a></p>
-        {form.fields.map((f) => <div className="stack" key={f.key}><label htmlFor={`${platform}-${f.key}`}>{t(f.label)}</label><input id={`${platform}-${f.key}`} name={f.key} type={f.secret ? "password" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder={f.hint} required /></div>)}</>}
-      {servers && <><p>{t("Which server is your account on? It is the part after the last @ in your name.")}</p><label htmlFor={`${platform}-server`}>{t("Your server")}</label><select id={`${platform}-server`} name="server" dir="ltr">{servers.map((x) => <option key={x}>{x}</option>)}</select></>}
+        {form.fields.map((f) => <div className="stack" key={f.key}><label htmlFor={`${uid}-${f.key}`}>{t(f.label)}</label><input id={`${uid}-${f.key}`} name={f.key} type={f.secret ? "password" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder={f.hint} required /></div>)}</>}
+      {servers && <><p>{t("Which server is your account on? It is the part after the last @ in your name.")}</p><label htmlFor={`${uid}-server`}>{t("Your server")}</label><select id={`${uid}-server`} name="server" dir="ltr">{servers.map((x) => <option key={x}>{x}</option>)}</select></>}
       <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t("Connect")}</button><Err s={s} /></form></dialog></>;
 }
 export function RetryButton({ id, label = "Fix and try again" }: { id: string; label?: string }) {
