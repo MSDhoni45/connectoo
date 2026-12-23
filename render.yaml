@@ -11,8 +11,12 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DATABASE_URL # paste the connection string from neon.com
-        sync: false
+      # Starter database below. Render deletes free databases after 30 days (plus 14 days' grace).
+      # Before then, move the data to a lasting one and add it here as DATABASE_URL, which takes over.
+      - key: START_DATABASE_URL
+        fromDatabase:
+          name: connectoo-db
+          property: connectionString
       - key: ENCRYPTION_KEY
         generateValue: true
       - key: SETUP_CODE # enter this once at /setup to become the owner
@@ -21,3 +25,8 @@ services:
         generateValue: true
       - key: MEDIA_IN_DB
         value: "true"
+databases:
+  - name: connectoo-db
+    plan: free
+    region: frankfurt
+    ipAllowList: [] # only this app can reach it

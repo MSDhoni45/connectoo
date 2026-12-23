@@ -8,10 +8,10 @@ Portals change often, so button names may differ slightly.
 
 ## 1. Put it online
 
-**Free, with no card: Render and Neon**
+**Free: Render**
 1. Put this folder in a GitHub repository.
-2. At neon.com create a free project (any region, but Frankfurt is closest to the server) and copy its connection string.
-3. At render.com sign in with GitHub, choose **New, Blueprint**, and pick the repository. Paste the connection string when it asks for `DATABASE_URL`.
+2. At render.com sign in with GitHub, choose **New, Blueprint**, pick the repository and press **Apply**. It makes the website and a starter database.
+3. **Within 30 days, move to a lasting database.** Render's free database stops working 30 days after it is made and is deleted 14 days later, with no backups. Copy the data to another Postgres (Neon has a free plan), then add its connection string in Render as `DATABASE_URL`. It takes over from the starter one, but it does not copy the data for you.
 4. When it is live, open **Environment** in Render to see `SETUP_CODE`, and keep a private copy of `ENCRYPTION_KEY`.
 5. Free servers sleep after 15 quiet minutes, so scheduled posts would wait. A free service such as cron-job.org can open `YOUR-SITE/api/ping` every 10 minutes to keep it awake.
 
