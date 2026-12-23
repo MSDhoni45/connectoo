@@ -154,7 +154,11 @@ With this on, people type their email, enter a 6-digit code and are in. Without 
 
 If you have your own domain, `RESEND_API_KEY` from resend.com works too.
 
-## Video script for Google and Meta reviews
+## Getting approved for everyone
+
+[REVIEW.md](REVIEW.md) has every text, reason and video script to copy.
+
+## Short video script
 
 Record your screen, with the address bar visible:
 1. Open the site and sign in. Show the privacy policy link.

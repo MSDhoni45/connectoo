@@ -10,7 +10,7 @@ import { getT } from "@/lib/i18n";
 import { platform, PLATFORMS } from "@/lib/platforms";
 import { hasOwner } from "@/lib/settings";
 /** Connected accounts first, then a tile for everything that can be added now, then what is not open yet. */
-export async function AccountLists({ accounts, user }: { accounts: Account[]; user: { id: string; is_owner: boolean } }) {
+export async function AccountLists({ accounts, user }: { accounts: Account[]; user: { id: string; is_owner: boolean; is_tester?: boolean } }) {
   const t = await getT(), count = (id: string) => accounts.filter((a) => a.platform === id).length, owned = user.is_owner || (await hasOwner());
   const button = (p: Adapter, label: string) => <ConnectButton platform={p.id} name={t(p.name)} label={label} servers={p.servers} form={p.form && { help: p.form.help, open: p.form.open, openLabel: p.form.openLabel, fields: p.form.fields }} />;
   const mine = PLATFORMS.flatMap((p) => accounts.filter((a) => a.platform === p.id)), open = await openFor(user), can = (p: Adapter) => open(p.id), room = (p: Adapter) => count(p.id) < (p.id === "demo" ? 1 : MAX_PER_PLATFORM);

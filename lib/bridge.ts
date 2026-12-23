@@ -7,10 +7,12 @@ import { q } from "./db";
 import { msg, UserError } from "./errors";
 import { platform, PLATFORMS } from "./platforms";
 
-type Person = { id: string; is_owner: boolean };
+type Person = { id: string; is_owner: boolean; is_tester?: boolean };
+/** While Meta or Google is still checking our app, only the owner and test accounts can use it. */
+const ownOpen = (id: string, u: Person | null) => platform(id)!.ready() && (env(`${id.toUpperCase()}_OPEN`) !== "testers" || !!u?.is_owner || !!u?.is_tester);
 /** A platform's own keys always win. Without them, the one key is used, for the owner only unless they chose everyone. */
-export const viaBridge = (id: string, u: Person) => bridgeOn() && id in BRIDGE && !platform(id)!.ready() && (u.is_owner || bridgeForAll());
-export const canConnect = (id: string, u: Person) => platform(id)!.ready() || viaBridge(id, u);
+export const viaBridge = (id: string, u: Person) => bridgeOn() && id in BRIDGE && !ownOpen(id, u) && (u.is_owner || bridgeForAll());
+export const canConnect = (id: string, u: Person) => ownOpen(id, u) || viaBridge(id, u);
 let seen: { at: number; key: string; list: Profile[]; limit: number } | null = null;
 /** The plan's places, asked for once a minute at most. If the answer does not come, treat it as full. */
 async function places() {
@@ -20,7 +22,7 @@ async function places() {
 }
 /** Nobody should see a Connect button that cannot work, so it only shows while there is a place for this person. */
 export async function openFor(u: Person | null) {
-  const own = (id: string) => platform(id)!.ready();
+  const own = (id: string) => ownOpen(id, u);
   if (!bridgeOn() || (!u?.is_owner && !bridgeForAll())) return own;
   if (u?.is_owner) return (id: string) => canConnect(id, u);
   const { list, limit } = await places(), have = u ? (await listAccounts(u.id)).filter((a) => isVia(a.external_id)) : [], ps = u ? await allowed(u, list) : [];

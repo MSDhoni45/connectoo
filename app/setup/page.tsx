@@ -1,6 +1,6 @@
 import { Mark } from "@/components/mark";
 import { Shell } from "@/components/shell";
-import { CopyBox, KeysForm, OwnerForm, TestEmail } from "@/components/ui";
+import { CopyBox, KeysForm, OwnerForm, TestAccount, TestEmail } from "@/components/ui";
 import { callbackUrl } from "@/lib/accounts";
 import { requireUser } from "@/lib/auth";
 import { profiles, usage } from "@/lib/adapters/bridge";
@@ -8,6 +8,7 @@ import { APP_URL, env } from "@/lib/config";
 import { mailReady } from "@/lib/email";
 import { platform } from "@/lib/platforms";
 import { hasOwner } from "@/lib/settings";
+const REVIEWED = ["instagram", "facebook", "threads", "youtube", "tiktok", "pinterest"];
 type Guide = { id: string; name: string; prefix: string; open: string; steps: string[]; callbacks: string[]; extra?: Parameters<typeof KeysForm>[0]["fields"] };
 export default async function Page({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const user = await requireUser("/setup"), { open } = await searchParams;
@@ -43,8 +44,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
       return <details className="panel" key={g.id} open={open === g.id}><summary><Mark id={g.id} /><strong>{g.name}</strong><span className="meta">{on ? "On" : saved ? "Keys saved" : "Off"}</span></summary>
         <ol className="can">{g.steps.map((x) => <li key={x}>{x}</li>)}</ol><p><a href={g.open} target="_blank" rel="noreferrer">Open {new URL(g.open).host}</a></p>
         <div className="stack">{g.callbacks.map((c) => <CopyBox key={c} value={callbackUrl(c)} label={`Redirect address for ${c}`} />)}</div>
-        <KeysForm saved={saved} fields={[{ key: `${g.prefix}_CLIENT_ID`, label: "Client ID", value: env(`${g.prefix}_CLIENT_ID`) }, { key: `${g.prefix}_CLIENT_SECRET`, label: "Client secret", secret: true }, ...(g.extra ?? [])]} /></details>; })}
-    <details className="panel"><summary><strong>Your name on the legal pages</strong></summary><KeysForm saved={false} fields={[{ key: "LEGAL_NAME", label: "Your name or company", value: env("LEGAL_NAME") }, { key: "CONTACT_EMAIL", label: "Public contact email", value: env("CONTACT_EMAIL") }]} /></details>
+        <KeysForm saved={saved} fields={[{ key: `${g.prefix}_CLIENT_ID`, label: "Client ID", value: env(`${g.prefix}_CLIENT_ID`) }, { key: `${g.prefix}_CLIENT_SECRET`, label: "Client secret", secret: true }, ...(g.extra ?? []), ...(REVIEWED.includes(g.id) ? [{ key: `${g.id.toUpperCase()}_OPEN`, label: "Who can connect?", choice: [["testers", "Only me and test accounts, until it is approved"], ["everyone", "Everyone. It is approved"]] as [string, string][], value: env(`${g.id.toUpperCase()}_OPEN`) || (saved ? "everyone" : "testers") }] : [])]} /></details>; })}
+    <details className="panel" open={open === "tester"}><summary><strong>Test account for Meta and Google</strong></summary><p>The people who check your app need to sign in without an email code. Give them this name and password in the application. They see only their own things, plus the platforms that are waiting for approval. A new one replaces the old one.</p><TestAccount /></details>
+    <details className="panel" open={open === "legal"}><summary><strong>Your name on the legal pages</strong></summary><KeysForm saved={false} fields={[{ key: "LEGAL_NAME", label: "Your name or company", value: env("LEGAL_NAME") }, { key: "CONTACT_EMAIL", label: "Public contact email", value: env("CONTACT_EMAIL") }]} /></details>
     <details className="panel"><summary><strong>Your own domain</strong><span className="meta">{new URL(APP_URL).host}</span></summary><ol className="can"><li>Buy a domain, for example at Namecheap, Porkbun or Cloudflare.</li><li>In Render, open this site, then Settings, then Custom Domains, and add it.</li><li>At the shop where you bought it, add the records Render shows you. Remove any AAAA records.</li><li>When Render says the domain is verified, open Environment and add APP_URL with your new address, for example https://yourdomain.com.</li><li>In each platform app above, add the new redirect address. This page shows it once APP_URL is saved.</li></ol><p>Old links lead to the new address by themselves. People need to sign in again and add the new link to their AI app.</p></details>
     <details className="panel"><summary><strong>Keep the site awake</strong></summary><p>On a free Render plan the site sleeps after 15 quiet minutes, and scheduled posts then go out late. Staying awake uses the 750 free hours a month that all your free Render sites share. If they run out, Render pauses all of them until next month.</p><KeysForm saved={false} fields={[{ key: "KEEP_AWAKE", label: "When should it stay awake?", choice: [["posts", "While a post is due within two days, up to 300 hours in 30 days"], ["always", "Always"], ["never", "Never"]], value: env("KEEP_AWAKE") || "posts" }]} /></details>
     <section className="panel ask"><h2>Emergency stop</h2><KeysForm saved={false} fields={[{ key: "POSTING_PAUSED", label: "Posting for everyone", choice: [["false", "Running"], ["true", "Stopped"]], value: env("POSTING_PAUSED") || "false" }]} /></section>

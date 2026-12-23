@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { begin, clientIp, requireUser, resetPassword, safeNext, signIn, signOut, signUp, useCode, type Step } from "@/lib/auth";
+import { begin, clientIp, makeTester, requireUser, resetPassword, safeNext, signIn, signOut, signUp, useCode, type Step } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { LANGS } from "@/lib/languages";
 import { claimOwner, FIELDS, loadSettings, saveSettings } from "@/lib/settings";
@@ -70,6 +70,12 @@ export async function testEmail(): Promise<State> {
   await loadSettings(true);
   if (!mailReady()) return { error: "Save the address and the key first." };
   try { await sendTest(); return { ok: Date.now() }; } catch { return { error: "The email service refused it. Check that the sender address is verified there, the key is right, and unknown IP addresses are not blocked." }; }
+}
+export async function testAccount(): Promise<State & { name?: string; password?: string }> {
+  const u = await requireUser("/setup");
+  if (!u.is_owner) return { error: "Only the owner can change this." };
+  for (const old of await q<{ id: string }>(`SELECT id FROM users WHERE is_tester`)) await deleteUser(old.id);
+  return { ok: Date.now(), ...(await makeTester()) };
 }
 export async function logout() { await signOut(); redirect("/"); }
 

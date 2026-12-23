@@ -13,7 +13,7 @@ export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 
 const secure = APP_URL.startsWith("https://");
 const COOKIE = secure ? "__Host-session" : "session";
-export type User = { id: string; name: string; is_owner: boolean };
+export type User = { id: string; name: string; is_owner: boolean; is_tester: boolean };
 
 /** Only allow paths on this site, so a sign-in link can never send people elsewhere. */
 export function safeNext(next: unknown) {
@@ -77,7 +77,7 @@ export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [u] = await q<User>(
-    `SELECT u.id, COALESCE(u.username, u.email) AS name, u.is_owner FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = $1 AND s.expires_at > now()`, [hash(token)]);
+    `SELECT u.id, COALESCE(u.username, u.email) AS name, u.is_owner, u.is_tester FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = $1 AND s.expires_at > now()`, [hash(token)]);
   return u ?? null;
 }
 
@@ -145,4 +145,10 @@ export async function resetPassword(username: string, code: string, password: st
   if (!u) throw new UserError("That username or recovery code is not right.");
   await q(`DELETE FROM sessions WHERE user_id = $1`, [u.id]);
   await showCode(next); await openSession(u.id);
+}
+/** People at Meta and Google cannot read our emails, so they get a name and a password. */
+export async function makeTester() {
+  const name = `reviewer-${randomBytes(3).toString("hex")}`, password = newCode();
+  await q(`INSERT INTO users (id, username, pass_hash, is_tester) VALUES ($1,$2,$3,true)`, [newId("usr"), name, await hashPassword(password)]);
+  return { name, password };
 }

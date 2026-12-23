@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { approve, becomeOwner, cancel, compose, connect, edit, enter, hide, reply, retry, saveKeys, testEmail, type Entry, type State } from "@/app/actions";
+import { approve, becomeOwner, cancel, compose, connect, edit, enter, hide, reply, retry, saveKeys, testAccount, testEmail, type Entry, type State } from "@/app/actions";
 import { useT } from "@/components/language";
 import { island } from "@/components/island";
 import { GroupSheet, WordsSheet } from "@/components/sheet";
@@ -299,4 +299,9 @@ export function KeysForm({ fields, saved, button = "Save" }: { fields: { key: st
 export function TestEmail() {
   const [s, act, busy] = useActionState(testEmail, none);
   return <form action={act} className="row"><button className="btn quiet" disabled={busy}>{busy ? "Sending…" : "Send me a test email"}</button>{s.ok && <span className="meta" role="status">Sent. Check your inbox.</span>}<Err s={s} /></form>;
+}
+export function TestAccount() {
+  const [s, act, busy] = useActionState(testAccount, none as Awaited<ReturnType<typeof testAccount>>);
+  return <form action={act} className="stack">{s.name && <div className="note" role="status"><p>Copy these now. The password is shown once.</p><CopyBox value={s.name} label="Test account name" /><CopyBox value={s.password!} label="Test account password" /></div>}
+    <button className="btn quiet" disabled={busy}>{busy ? "Working…" : "Make a new test account"}</button><Err s={s} /></form>;
 }
