@@ -16,6 +16,10 @@ export const xLength = (t: string) => [...t.normalize("NFC")].reduce((n, c) => {
 /** X turns even a bare "example.com" into a link, and posts with links cost over ten times more. */
 export const hasLink = (t: string) => /https?:\/\/|(^|[^\w@.])([a-z0-9-]+\.)+[a-z]{2,}(?![\w.])/i.test(t);
 
+async function budget(externalId: string) {
+  if (!(await withinLimit(`x-user:${externalId}`, 3, 86400))) throw new PublishError("You can post to X 3 times a day here. Please try again tomorrow.", true);
+  return async () => { if (!(await withinLimit("x-month", monthly(), 30 * 86400))) throw new PublishError("This month's free posts to X are used up. Please try again later.", true); };
+}
 export const x: Adapter = {
   id: "x", name: "X", note: "Short posts, without links",
   ready: () => !!(env("X_CLIENT_ID") && env("X_CLIENT_SECRET")) && monthly() > 0,
@@ -37,11 +41,15 @@ export const x: Adapter = {
     async revoke({ access, refresh }) { await call("https://api.x.com/2/oauth2/revoke", { headers: basic(), form: { token: refresh ?? access } }); },
   },
   async publish({ text, options, media }, { token, externalId }) {
-    if (!(await withinLimit(`x-user:${externalId}`, 3, 86400))) throw new PublishError("You can post to X 3 times a day here. Please try again tomorrow.", true);
+    const spend = await budget(externalId);
     let id: string | undefined;
     if (media) id = (await (await call("https://api.x.com/2/media/upload", { token, timeout: 120_000, json: { media: Buffer.from(await (await mediaBlob(media)).arrayBuffer()).toString("base64"), media_category: "tweet_image" } })).json()).data.id;
-    if (!(await withinLimit("x-month", monthly(), 30 * 86400))) throw new PublishError("This month's free posts to X are used up. Please try again later.", true);
+    await spend();
     const { data } = await (await call("https://api.x.com/2/tweets", { token, final: true, json: { text, ...(id ? { media: { media_ids: [id] } } : {}), ...(options.ai && id ? { made_with_ai: true } : {}) } })).json();
     return { url: `https://x.com/i/status/${data.id}` };
   },
+  // X no longer lets apps on its normal plans like posts, quote them, or answer people who did not mention you first.
+  acts: { share: { max: 0, async run({ id }, _, { token, externalId }) {
+    await (await budget(externalId))();
+    await call(`https://api.x.com/2/users/${externalId}/retweets`, { token, final: true, json: { tweet_id: id } }); } } },
 };

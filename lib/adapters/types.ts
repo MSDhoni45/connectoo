@@ -1,5 +1,6 @@
+import type { Act } from "../links";
 import type { Media } from "../media";
-export type Options = { title?: string; visibility?: "private" | "unlisted" | "public"; kids?: boolean; ai?: boolean };
+export type Options = { title?: string; visibility?: "private" | "unlisted" | "public"; kids?: boolean; ai?: boolean; link?: string };
 export type Tokens = { access: string; refresh?: string; expiresIn?: number };
 export type Ctx = { token: string; externalId: string };
 export type Comment = { id: string; author: string; text: string; on: string; at?: string };
@@ -20,5 +21,11 @@ export type Adapter = {
   publish?: (p: { id: string; text: string; options: Options; media: Media | null }, c: Ctx) => Promise<{ url?: string }>;
   comments?: (c: Ctx) => Promise<Comment[]>;
   reply?: (commentId: string, text: string, c: Ctx) => Promise<void>;
+  /** Hides a comment on the person's own post from everyone else. */
+  hide?: (commentId: string, c: Ctx) => Promise<void>;
+  /** Things to do with a post someone else made. `max` is the longest text it takes; 0 means none. Only what the platform's rules allow. */
+  acts?: Partial<Record<Act, { max: number; run: (target: { id: string; url: string }, text: string, c: Ctx) => Promise<{ url?: string } | void> }>>;
+  /** Looks up what a link points to, so the person sees what they are about to like or answer. */
+  describe?: (id: string, c: Ctx) => Promise<string>;
 };
 export { env } from "../config";

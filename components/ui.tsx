@@ -1,12 +1,14 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { approve, becomeOwner, cancel, compose, connect, edit, login, password, reply, retry, saveKeys, verify, type State } from "@/app/actions";
+import { approve, becomeOwner, cancel, compose, connect, edit, hide, login, password, reply, retry, saveKeys, verify, type State } from "@/app/actions";
 import { useT } from "@/components/language";
+import { Icon, Mark } from "@/components/mark";
+import type { Act } from "@/lib/links";
 import { upload } from "@vercel/blob/client";
 
 const none: State = {};
-function Err({ s }: { s: State }) { const { t } = useT(); return s.error ? <p className="error" role="alert">{t(s.error)}</p> : null; }
+export function Err({ s }: { s: State }) { const { t } = useT(); return s.error ? <p className="error" role="alert">{t(s.error)}</p> : null; }
 
 export function LoginForm({ next }: { next: string }) {
   const { t } = useT(); 
@@ -32,7 +34,7 @@ export function VerifyForm({ token }: { token: string }) {
     <button className="btn" disabled={busy}>{t("Sign in")}</button><Err s={s} />{s.error && <a href="/">{t("Back to start")}</a>}</form>;
 }
 
-type Spec = { id: string; label: string; name: string; image: boolean; video: boolean; required: boolean; details: boolean };
+export type Spec = { id: string; platform: string; handle: string; max: number; acts: Partial<Record<Act, number>>; label: string; name: string; image: boolean; video: boolean; required: boolean; details: boolean };
 const VIDEO_MB = 100;
 type Defaults = { title?: string; visibility?: string; kids?: boolean; ai?: boolean; media?: string | null };
 
@@ -102,30 +104,39 @@ export function Composer({ accounts }: { accounts: Spec[] }) {
   useEffect(() => { if (s.ok) { setContent(""); setLater(false); setLocal(""); setMedia(null); setRound((r) => r + 1); } }, [s.ok]);
   const [cleared, clear] = useState<State>(none); // an old error goes away once the person changes something
   const chosen = accounts.filter((a) => picked.includes(a.id));
+  const limit = Math.min(...chosen.map((a) => a.max)), count = [...content].length;
   const image = chosen.every((a) => a.image), video = chosen.every((a) => a.video), iso = later && local ? new Date(local).toISOString() : "";
   return (
     <form action={act} className="stack" key={round}>
-      <fieldset><legend>{t("Post to")}</legend>{accounts.map((a) => <label className="check" key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
-        onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /> {a.label}</label>)}</fieldset>
-      <label htmlFor="content">{t("What do you want to say?")}</label>
-      <textarea id="content" name="content" rows={4} maxLength={5000} value={content} onChange={(e) => setContent(e.target.value)} />
+      <fieldset><legend>{t("Post to")}</legend><div className="chips">{accounts.map((a) => <label className="chip" data-p={a.platform} key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
+        onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} />{a.label}</label>)}</div></fieldset>
+      <div className="between"><label htmlFor="content">{t("What do you want to say?")}</label>{chosen.length > 0 && <span className={count > limit ? "count over" : "count"} aria-hidden="true">{limit - count}</span>}</div>
+      <textarea id="content" name="content" className="big" rows={5} maxLength={5000} value={content} onChange={(e) => setContent(e.target.value)} />
       {chosen.length > 0 && (image || video
         ? <MediaPicker image={image} video={video} fit={chosen.some((a) => a.name === "Instagram")} required={chosen.some((a) => a.required)} value={media} onBusy={setUploading} onChange={(id) => { setMedia(id); clear(s); }} />
         : <p className="error">{t("These accounts need different things. Please post to them separately.")}</p>)}
       {chosen.some((a) => a.details) && <VideoDetails d={{}} />}
       {media && <Ai />}
+      {chosen.length > 0 && (content.trim() || media) && <Look who={chosen[0]} text={content} media={media} />}
       <label className="check"><input type="checkbox" checked={later} onChange={(e) => setLater(e.target.checked)} /> {t("Post it later")}</label>
       {later && <><label htmlFor="when">{t("When? (your local time)")}</label>
         <input id="when" type="datetime-local" required value={local} onChange={(e) => setLocal(e.target.value)} /></>}
       <input type="hidden" name="when" value={iso} />
-      <button className="btn" disabled={busy || uploading || !chosen.length || !(image || video)}>{busy ? t("Working…") : later ? t("Schedule post") : t("Post now")}</button>
+      <button className="btn main" disabled={busy || uploading || !chosen.length || !(image || video)}>{busy ? t("Working…") : later ? t("Schedule post") : t("Post now")}</button>
       {s !== cleared && <Err s={s} />}
     </form>
   );
 }
 
-export function Approval({ id, version, content, timed, reply, spec, problem, options }: { id: string; version: number; content: string; timed: boolean; reply: boolean; spec: Spec; problem: string | null; options: Defaults }) {
-  const { t } = useT(); 
+/** Roughly how the post will look, so there are no surprises. */
+function Look({ who, text, media }: { who: Spec; text: string; media: string | null }) {
+  const { t } = useT(), [video, setVideo] = useState(false);
+  useEffect(() => setVideo(false), [media]);
+  return <div className="look" aria-hidden="true"><small>{t("How it will look")}</small><div className="who"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{text && <p>{text}</p>}{media && !video && <img src={`/api/media/${media}`} alt="" onError={() => setVideo(true)} />}</div>;
+}
+const YES = { reply: "Approve and reply", like: "Approve and like", comment: "Approve and comment", share: "Approve and share" };
+export function Approval({ id, version, content, timed, kind, spec, problem, options }: { id: string; version: number; content: string; timed: boolean; kind: "post" | keyof typeof YES; spec: Spec; problem: string | null; options: Defaults }) {
+  const { t } = useT(), reply = kind !== "post", fixed = kind !== "post" && kind !== "reply" && !spec.acts[kind];
   const [a, approveIt, busyA] = useActionState(approve, none);
   const [c, cancelIt, busyC] = useActionState(cancel, none);
   const [e, editIt, busyE] = useActionState(edit, none);
@@ -144,15 +155,15 @@ export function Approval({ id, version, content, timed, reply, spec, problem, op
   return (
     <>
       {options.title && <p><strong>{options.title}</strong></p>}
-      <p className="content">{content}</p>
+      {content && <p className="content">{content}</p>}
       {options.media && <Preview id={options.media} />}
       {spec.details && !reply && <p className="meta">{t("Who can see it?")} {t({ private: "Only me", unlisted: "Anyone with the link", public: "Everyone" }[options.visibility ?? "private"] ?? "")}. {t("Is it made for children?")} {options.kids ? t("Yes") : t("No")}.</p>}
       {options.ai && <p className="meta">{t("Marked as made with AI.")}</p>}
       {problem && <p className="error">{t(problem ?? "")}</p>}
       <div className="row">
         {problem ? <button className="btn" onClick={() => setEditing(true)}>{t("Finish this post")}</button>
-          : <><form action={approveIt}>{ids}<button className="btn" disabled={busyA}>{timed ? t("Approve schedule") : reply ? t("Approve and reply") : t("Approve and post")}</button></form>
-            <button className="btn quiet" onClick={() => setEditing(true)}>{t("Edit")}</button></>}
+          : <><form action={approveIt}>{ids}<button className="btn yes" disabled={busyA}>{timed ? t("Approve schedule") : kind !== "post" ? t(YES[kind]) : t("Approve and post")}</button></form>
+            {!fixed && <button className="btn quiet" onClick={() => setEditing(true)}>{t("Edit")}</button>}</>}
         <form action={cancelIt}>{ids}<button className="btn quiet" disabled={busyC}>{t("Reject")}</button></form>
       </div>
       <Err s={a} /><Err s={c} />
@@ -175,6 +186,11 @@ export function ReplyForm({ account, comment }: { account: string; comment: stri
   if (s.ok) return <p className="meta">{t("Your reply is on its way.")} <a href="/app">{t("Posts")}</a></p>;
   return <form action={act} className="stack"><input type="hidden" name="account" value={account} /><input type="hidden" name="comment" value={comment} />
     <textarea name="content" aria-label={t("Your reply")} rows={2} maxLength={1000} required placeholder={t("Write a reply")} /><button className="btn quiet" disabled={busy}>{busy ? t("Working…") : t("Reply")}</button><Err s={s} /></form>;
+}
+export function HideButton({ account, comment }: { account: string; comment: string }) {
+  const { t } = useT(), [s, act, busy] = useActionState(hide, none);
+  if (s.ok) return <p className="meta">{t("Hidden from everyone else.")}</p>;
+  return <form action={act}><input type="hidden" name="account" value={account} /><input type="hidden" name="comment" value={comment} /><button className="link" disabled={busy}><Icon name="hide" />{t("Hide")}</button><Err s={s} /></form>;
 }
 /** Refreshes the page while something is on its way out. */
 export function KeepFresh() {
@@ -222,8 +238,8 @@ export function CopyBox({ value, label }: { value: string; label: string }) {
 }
 
 /* ---- Getting in ---- */
-export function PasswordForm({ next }: { next: string }) {
-  const { t } = useT(), [mode, setMode] = useState<"signup" | "signin" | "reset">("signup"), [show, setShow] = useState(false);
+export function PasswordForm({ next, start = "signup" }: { next: string; start?: "signup" | "signin" }) {
+  const { t } = useT(), [mode, setMode] = useState<"signup" | "signin" | "reset">(start), [show, setShow] = useState(false);
   const [s, act, busy] = useActionState(password, none), [old, setOld] = useState<State>(none);
   const go = (m: typeof mode) => { setMode(m); setOld(s); };
   return <>

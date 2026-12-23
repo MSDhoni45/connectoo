@@ -38,6 +38,13 @@ const mock = createServer(async (req, res) => {
     case "POST /api.linkedin.com/v2/ugcPosts": if (!need("li-t")) return;
       if (liMode === "reject") return send(422, {}); if (liMode === "drop") return req.socket.destroy(); if (liMode === "gone") return send(401, {});
       return req.headers["x-restli-protocol-version"] === "2.0.0" && body.author === "urn:li:person:abc" ? send(201, {}, { "x-restli-id": "urn:li:share:7" }) : send(400, {});
+    case "POST /api.linkedin.com/rest/reactions": return need("li-t") && send(url.searchParams.get("actor") === "urn:li:person:abc" && /^\d{6}$/.test(req.headers["linkedin-version"]) && body.reactionType === "LIKE" && body.root === "urn:li:activity:7123456789012345678" ? 201 : 400, {});
+    case "POST /api.linkedin.com/rest/socialActions/urn%3Ali%3Aactivity%3A7123456789012345678/comments": return need("li-t") && send(body.actor === "urn:li:person:abc" && body.object === "urn:li:activity:7123456789012345678" && body.message.text ? 201 : 400, {});
+    case "GET /www.googleapis.com/youtube/v3/videos": return need("go-t2") && send(200, { items: url.searchParams.get("id") === "dQw4w9WgXcQ" ? [{ snippet: { title: "Garden tour", channelTitle: "Bo" } }] : [] });
+    case "POST /www.googleapis.com/youtube/v3/videos/rate": if (!need("go-t2")) return; res.writeHead(url.searchParams.get("rating") === "like" && !raw.length ? 204 : 400); return res.end();
+    case "POST /www.googleapis.com/youtube/v3/commentThreads": return need("go-t2") && send(body.snippet.videoId === "dQw4w9WgXcQ" && body.snippet.topLevelComment.snippet.textOriginal ? 200 : 400, {});
+    case "POST /graph.instagram.com/v27.0/k1": return need("ig-t") && send(url.searchParams.get("hide") === "true" ? 200 : 400, { success: true });
+    case "POST /api.x.com/2/users/5/retweets": return need("x-t2") && send(200, { data: { retweeted: true } });
     case "POST /api.instagram.com/oauth/access_token": return grant() ? send(200, { data: [{ access_token: "ig-short", user_id: "9" }] }) : send(400, {});
     case "GET /graph.instagram.com/access_token": return url.searchParams.get("access_token") === "ig-short" ? send(200, { access_token: "ig-t", expires_in: 5183944 }) : send(400, {});
     case "GET /graph.instagram.com/v27.0/me": return need("ig-t") && send(200, { user_id: "99", username: "ada.shop" });
@@ -126,14 +133,23 @@ try {
   assert.equal(yt.snippet.title, "Studio tour"); assert.equal(yt.status.privacyStatus, "private"); assert.equal(yt.status.selfDeclaredMadeForKids, false);
   assert.equal(calls("PUT /www.googleapis.com/upload/youtube/v3/session1")[0].body.length, 300012); ok("video reaches YouTube complete, private by default, with a renewed key; fake files are refused");
 
+  // like, comment and share on other people's posts
+  const act = async (link, button, words) => { await page.goto(`${BASE}/app`); await page.getByRole("button", { name: "Like, comment, share" }).click(); await page.getByLabel("Link to the post or video").fill(link); if (words) await page.getByLabel("Your words").fill(words); await page.getByRole("button", { name: button, exact: true }).click(); await page.getByText("Sent. You can see it").waitFor(); };
+  const IN = "https://www.linkedin.com/posts/bo_news-activity-7123456789012345678-abCD?utm_source=share", YT = "https://youtu.be/dQw4w9WgXcQ?si=x";
+  await act(IN, "Like"); await act(IN, "Comment", "Lovely work"); await act(YT, "Like"); await act(YT, "Comment", "Great garden"); await act("https://example.com/story", "Share", "Worth reading");
+  await until(() => calls("POST /www.googleapis.com/youtube/v3/commentThreads").length && calls("POST /www.googleapis.com/youtube/v3/videos/rate").length && calls("POST /api.linkedin.com/rest/reactions").length && calls("POST /api.linkedin.com/rest/socialActions/urn%3Ali%3Aactivity%3A7123456789012345678/comments").length && calls("POST /api.linkedin.com/v2/ugcPosts").length === 2, "actions");
+  assert.equal(calls("POST /api.linkedin.com/v2/ugcPosts")[1].body.specificContent["com.linkedin.ugc.ShareContent"].media[0].originalUrl, "https://example.com/story");
+  await page.goto(`${BASE}/app`); await row("Great garden").getByText("Garden tour (Bo)").waitFor(); await until(async () => { await page.reload(); return (await page.locator(".posts .published").count()) === 8; }, "all done"); await snap("3b-actions");
+  await page.getByRole("button", { name: "Like, comment, share" }).click(); await page.getByLabel("Link to the post or video").fill("https://www.instagram.com/p/abc/"); assert.equal(await page.getByRole("button", { name: "Like", exact: true }).count(), 0); await snap("3c-engage"); ok("like, comment and share work on LinkedIn and YouTube, and are not offered where a platform forbids them"); await page.goto(`${BASE}/app`);
+
   await page.getByRole("button", { name: "Connect x" }).click(); await page.locator(".accounts").getByText("@adatest").waitFor(); await page.goto(`${BASE}/app`);
   const tweet = async (t) => { await only("X"); await page.getByLabel("What do you want to say?").fill(t); await composer.getByRole("button", { name: "Post now" }).click(); };
   const tweets = () => calls("POST /api.x.com/2/tweets");
   for (const t of ["Read example.com today", "See https://a.co/x"]) { await tweet(t); await page.getByText("cannot include links").waitFor(); await page.reload(); }
   await tweet("😀".repeat(141)); await page.getByText("too long for X").waitFor(); assert.equal(tweets().length, 0); await page.reload();
   await only("X"); await upload(photo); await composer.locator("img.media").waitFor(); await tweet("Hello X. Version 2.0 is here, e.g. now"); await row("Hello X").locator(".published").waitFor(); assert.deepEqual(tweets()[0].body.media, { media_ids: ["xm"] });
-  await tweet("Second"); await row("Second").locator(".published").waitFor(); await tweet("Over budget"); await row("Over budget").locator(".failed").waitFor(); await page.getByText("free posts to X are used up").waitFor(); assert.equal(tweets().length, 2);
-  await page.locator(".accounts li").filter({ has: page.getByText("X", { exact: true }) }).getByRole("button", { name: "Disconnect" }).click(); await page.getByRole("button", { name: "Connect x" }).waitFor(); assert.equal(calls("POST /api.x.com/2/oauth2/revoke")[0].body.token, "x-r2"); ok("X posts with a photo, refuses links, and stops at the monthly spending cap");
+  await act("https://x.com/bo/status/1234567890123", "Share"); await until(() => calls("POST /api.x.com/2/users/5/retweets").length === 1, "repost"); assert.equal(calls("POST /api.x.com/2/users/5/retweets")[0].body.tweet_id, "1234567890123"); await page.goto(`${BASE}/app`); await tweet("Over budget"); await row("Over budget").locator(".failed").waitFor(); await page.getByText("free posts to X are used up").waitFor(); assert.equal(tweets().length, 1);
+  await page.locator(".accounts li").filter({ has: page.getByText("X", { exact: true }) }).getByRole("button", { name: "Disconnect" }).click(); await page.getByRole("button", { name: "Connect x" }).waitFor(); assert.equal(calls("POST /api.x.com/2/oauth2/revoke")[0].body.token, "x-r2"); ok("X posts with a photo, reposts, refuses links, and stops at the monthly spending cap");
 
   const text = async (t) => { await only("LinkedIn"); await page.getByLabel("What do you want to say?").fill(t); await composer.getByRole("button", { name: "Post now" }).click(); };
   liMode = "reject"; await text("Rejected one"); await row("Rejected one").locator(".failed").waitFor(); liMode = "ok";
@@ -142,7 +158,7 @@ try {
   assert.equal(calls("POST /api.linkedin.com/v2/ugcPosts").length, before + 1); assert.equal(await row("Lost contact").getByRole("button").count(), 0); ok("if contact is lost, it never posts twice");
 
   await page.goto(`${BASE}/comments`); await page.getByText("Do you ship abroad?").waitFor(); await snap("4-comments"); await page.getByLabel("Your reply").fill("Yes, we do!"); await page.getByRole("button", { name: "Reply" }).click();
-  await until(() => calls("POST /graph.instagram.com/v27.0/k1/replies").length === 1, "reply"); assert.equal(calls("POST /graph.instagram.com/v27.0/k1/replies")[0].body.message, "Yes, we do!"); ok("read and answer an Instagram comment");
+  await until(() => calls("POST /graph.instagram.com/v27.0/k1/replies").length === 1, "reply"); assert.equal(calls("POST /graph.instagram.com/v27.0/k1/replies")[0].body.message, "Yes, we do!"); await page.getByRole("button", { name: "Hide" }).click(); await page.getByText("Hidden from everyone else.").waitFor(); ok("read, answer and hide an Instagram comment");
 
   // AI app
   const cb = "http://localhost:3124/cb", { client_id } = await (await fetch(`${BASE}/oauth/register`, { method: "POST", body: JSON.stringify({ client_name: "Test AI", redirect_uris: [cb] }) })).json(), v = "v".repeat(50);
@@ -156,6 +172,9 @@ try {
   assert.equal(calls("POST /auth.calendly.com/oauth/token").filter((c) => c.body.grant_type === "refresh_token").length, 1); ok("AI reads Calendly and makes a booking link");
   const [c] = await tool("list_comments", { account_id: acc.instagram }), rep = await tool("draft_reply", { account_id: acc.instagram, comment_id: c.id, text: "Thanks!" }); assert.match(rep.status, /waiting/);
   assert.ok((await tool("draft_reply", { account_id: acc.instagram, comment_id: "someone-else", text: "x" })).error); assert.ok((await tool("list_comments", { account_id: acc.linkedin })).error);
+  assert.ok((await tool("draft_action", { account_id: acc.instagram, action: "like", link: "https://www.instagram.com/p/abc/" })).error); assert.ok((await tool("draft_action", { account_id: acc.linkedin, action: "like", link: "https://evil.example/urn:li:activity:7123456789012345678" })).error);
+  const la = await tool("draft_action", { account_id: acc.youtube, action: "like", link: YT }); assert.match(la.status, /waiting/); await new Promise((r) => setTimeout(r, 1300)); assert.equal(calls("POST /www.googleapis.com/youtube/v3/videos/rate").length, 1);
+  await page.goto(`${BASE}/app`); await page.locator(`#${la.post_id}`).getByRole("button", { name: "Approve and like" }).click(); await until(() => calls("POST /www.googleapis.com/youtube/v3/videos/rate").length === 2, "approved like"); ok("an AI app can only suggest a like; it happens after a yes");
   const d = await tool("create_draft", { account_id: acc.instagram, text: "Winter sale" }); assert.match(d.still_needed, /photo or video/); await new Promise((r) => setTimeout(r, 1300)); assert.equal(calls("POST /graph.instagram.com/v27.0/k1/replies").length, 1); ok("AI replies and drafts wait for approval");
   await page.goto(`${BASE}/app`); const card = page.locator(`#${d.post_id}`); await snap("5-finish"); await card.getByRole("button", { name: "Finish this post" }).click(); await upload(photo, card); await card.locator("img.media").waitFor(); await card.getByRole("button", { name: "Save changes" }).click();
   await card.getByRole("button", { name: "Approve and post" }).click(); await row("Winter sale").locator(".published").waitFor(); ok("add a photo to an AI draft, then approve it");

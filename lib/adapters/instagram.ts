@@ -48,4 +48,5 @@ export const instagram: Adapter = {
     return (r.data ?? []).flatMap((m: any) => (m.comments?.data ?? []).map((c: any) => ({ id: c.id, author: c.username ? `@${c.username}` : "Someone", text: c.text, on: m.permalink, at: c.timestamp })));
   },
   async reply(id, message, { token }) { await call(`${API}/${encodeURIComponent(id)}/replies`, { token, final: true, json: { message } }); },
+  async hide(id, { token }) { await call(`${API}/${encodeURIComponent(id)}?hide=true`, { method: "POST", token }); },
 };

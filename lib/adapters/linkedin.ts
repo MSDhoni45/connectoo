@@ -3,7 +3,10 @@ import { at, call } from "../http";
 import { mediaBlob } from "../media";
 import { env, type Adapter } from "./types";
 
+/** LinkedIn names its versions by month and keeps each for about a year. */
+const rest = () => ({ ...V2, "LinkedIn-Version": env("LINKEDIN_VERSION") || "202611" });
 const V2 = { "X-Restli-Protocol-Version": "2.0.0" };
+const posted = (res: Response) => { const id = res.headers.get("x-restli-id"); return id ? `https://www.linkedin.com/feed/update/${id}` : undefined; };
 export const linkedin: Adapter = {
   id: "linkedin", name: "LinkedIn", note: "Your personal profile",
   ready: () => !!(env("LINKEDIN_CLIENT_ID") && env("LINKEDIN_CLIENT_SECRET")),
@@ -31,7 +34,17 @@ export const linkedin: Adapter = {
       author: owner, lifecycleState: "PUBLISHED",
       specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text }, shareMediaCategory: asset ? "IMAGE" : "NONE", ...(asset ? { media: [{ status: "READY", media: asset }] } : {}) } },
       visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" } } });
-    const id = res.headers.get("x-restli-id");
-    return { url: id ? `https://www.linkedin.com/feed/update/${id}` : undefined };
+    return { url: posted(res) };
+  },
+  acts: {
+    like: { max: 0, async run({ id }, _, { token, externalId }) {
+      await call(`https://api.linkedin.com/rest/reactions?actor=${encodeURIComponent(`urn:li:person:${externalId}`)}`, { token, headers: rest(), final: true, json: { root: id, reactionType: "LIKE" } }); } },
+    comment: { max: 1250, async run({ id }, text, { token, externalId }) {
+      await call(`https://api.linkedin.com/rest/socialActions/${encodeURIComponent(id)}/comments`, { token, headers: rest(), final: true, json: { actor: `urn:li:person:${externalId}`, object: id, message: { text } } }); } },
+    // Shares the link in a new post, which LinkedIn documents for every app. It works for any web page.
+    share: { max: 3000, async run({ url }, text, { token, externalId }) {
+      return { url: posted(await call("https://api.linkedin.com/v2/ugcPosts", { token, headers: V2, final: true, json: { author: `urn:li:person:${externalId}`, lifecycleState: "PUBLISHED",
+        specificContent: { "com.linkedin.ugc.ShareContent": { shareCommentary: { text }, shareMediaCategory: "ARTICLE", media: [{ status: "READY", originalUrl: url }] } },
+        visibility: { "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC" } } })) }; } },
   },
 };

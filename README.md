@@ -15,7 +15,21 @@ The translations and legal pages still need a check by a native speaker and a la
 | Calendly | | | Meetings and one-time booking links |
 
 **Tested with pretend platforms that follow the official documentation. Not yet tested with real accounts.**
-Not included: carousels, Stories, analytics, likes and shares.
+Not included: carousels, Stories and analytics.
+
+### Likes, comments and shares on other people's posts
+| | Like | Comment | Share | Hide comments on your own posts |
+|---|---|---|---|---|
+| LinkedIn | Yes* | Yes* | Any link, as a new post | |
+| YouTube | Yes | Yes | | Yes |
+| Instagram | | | | Yes |
+| X | | | Repost | |
+
+Empty boxes are things the platform's official API does not offer to an app like this one. The app gives the person a link to do it there instead.
+
+\* LinkedIn's own pages disagree on whether the free "Share on LinkedIn" product covers likes and comments. Test both with a real account. If LinkedIn refuses, remove `like` and `comment` from `lib/adapters/linkedin.ts`.
+
+An AI app can only suggest these. Each one waits for a yes on the website. An X repost counts towards the monthly spending cap.
 
 ## Try it on your computer
 

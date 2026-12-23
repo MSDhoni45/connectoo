@@ -58,4 +58,14 @@ export const youtube: Adapter = {
       return { id: c.id, author: c.snippet.authorDisplayName, text: c.snippet.textDisplay, on: `https://www.youtube.com/watch?v=${i.snippet.videoId}`, at: c.snippet.publishedAt }; });
   },
   async reply(parentId, textOriginal, { token }) { await call(`${API}/comments?part=snippet`, { token, final: true, json: { snippet: { parentId, textOriginal } } }); },
+  async hide(id, { token }) { await call(`${API}/comments/setModerationStatus?${new URLSearchParams({ id, moderationStatus: "rejected" })}`, { method: "POST", token }); },
+  async describe(id, { token }) {
+    const v = (await (await call(`${API}/videos?${new URLSearchParams({ part: "snippet", id })}`, { token })).json()).items?.[0];
+    if (!v) throw new UserError("That video was not found.");
+    return `${v.snippet.title} (${v.snippet.channelTitle})`;
+  },
+  acts: {
+    like: { max: 0, async run({ id }, _, { token }) { await call(`${API}/videos/rate?${new URLSearchParams({ id, rating: "like" })}`, { method: "POST", token, final: true }); } },
+    comment: { max: 1000, async run({ id }, textOriginal, { token }) { await call(`${API}/commentThreads?part=snippet`, { token, final: true, json: { snippet: { videoId: id, topLevelComment: { snippet: { textOriginal } } } } }); } },
+  },
 };

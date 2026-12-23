@@ -14,7 +14,8 @@ import { googleLogin, googleReady } from "@/lib/adapters/google";
 import type { Options } from "@/lib/adapters/types";
 import { platform } from "@/lib/platforms";
 import { sendLoginEmail } from "@/lib/email";
-import { approvePost, cancelPost, createPost, draftReply, editPost, getPost, missing, publishDue, UserError } from "@/lib/posts";
+import type { Act } from "@/lib/links";
+import { approvePost, cancelPost, createPost, draftAct, draftReply, hideComment, editPost, getPost, missing, publishDue, UserError } from "@/lib/posts";
 
 export type State = { error?: string; link?: string; sent?: boolean; ok?: number };
 const text = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -133,6 +134,12 @@ export async function reply(_: State, f: FormData): Promise<State> {
   const u = await requireUser();
   return guard(async () => { const p = await draftReply(u.id, text(f, "account"), text(f, "comment"), text(f, "content"), "you"); await approveAndGo(u.id, p.id, p.version); });
 }
+export async function engage(_: State, f: FormData): Promise<State> {
+  const u = await requireUser(), kind = text(f, "act");
+  if (!["like", "comment", "share"].includes(kind)) return { error: "Choose at least one account." };
+  return guard(async () => { const p = await draftAct(u.id, { accountId: text(f, "account"), kind: kind as Act, link: text(f, "link"), text: text(f, "content"), source: "you" }); await approveAndGo(u.id, p.id, p.version); });
+}
+export async function hide(_: State, f: FormData): Promise<State> { const u = await requireUser(); return guard(() => hideComment(u.id, text(f, "account"), text(f, "comment"))); }
 export async function disconnectApp(f: FormData) { const u = await requireUser(); await removeApp(u.id, text(f, "id")); revalidatePath("/ai"); }
 export async function deleteMe(f: FormData) {
   const u = await requireUser();

@@ -46,7 +46,7 @@ Back up the database regularly. Keep the backup and the encryption key in differ
 7. Add yourself as a test user. While the app is in Testing, YouTube connections stop after 7 days.
 8. To open YouTube to everyone, publish the app and submit it for verification.
 
-Why we need `youtube.force-ssl` (for the form): *Users upload their own videos, read comments on their own channel and reply to them. Every upload and reply is shown to the user and sent only after they approve it. No narrower single permission covers comment replies.*
+Why we need `youtube.force-ssl` (for the form): *Users upload their own videos, read, answer and hide comments on their own channel, and like or comment on a video whose link they paste. Every one is shown to the user and sent only after they approve it. No narrower single permission covers comment replies.*
 
 All users share 100 uploads a day until Google approves a higher quota.
 
@@ -81,7 +81,7 @@ Instagram must be able to reach your site to collect photos, so posting works on
 Reasons for the form:
 - `instagram_business_basic`: *Shows which account is connected and lists the user's own posts so they can see comments.*
 - `instagram_business_content_publish`: *Publishes a photo or video that the user wrote or reviewed and approved.*
-- `instagram_business_manage_comments`: *Shows comments on the user's own posts and sends replies the user approved.*
+- `instagram_business_manage_comments`: *Shows comments on the user's own posts sends replies the user approved, and hides a comment when the user presses Hide.*
 
 ## 6. X (optional, costs money)
 
@@ -117,5 +117,6 @@ Send people to `YOUR-SITE/install`. It explains how to put the app on a phone or
 - [ ] A legal professional has checked the privacy policy and terms
 - [ ] A security professional has reviewed the site
 - [ ] You have made one real post on each platform you switched on
+- [ ] You have tried one real like, comment and share on LinkedIn and YouTube
 - [ ] Backups work, and you have practised restoring one
 - [ ] You know the emergency stop: **Owner setup**, then Emergency stop

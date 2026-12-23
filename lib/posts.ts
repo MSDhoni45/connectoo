@@ -7,6 +7,7 @@ import { msg, PublishError, UserError } from "./errors";
 import { setAlarm } from "./alarm";
 import { loadSettings } from "./settings";
 import { getMedia } from "./media";
+import { readLink, fits, type Act } from "./links";
 import { platform, type Post } from "./platforms";
 export { UserError };
 
@@ -27,23 +28,26 @@ function checkTime(when?: string | null) {
   return d.toISOString();
 }
 function checkText(text: string, platformId: string, kind: Post["kind"]) {
-  const t = text.trim(), max = kind === "reply" ? 1000 : platform(platformId)?.post?.maxText ?? 0;
+  const t = text.trim(), act = kind === "post" || kind === "reply" ? null : platform(platformId)?.acts?.[kind];
+  if (act?.max === 0) return "";
+  const max = kind === "reply" ? 1000 : kind === "post" ? platform(platformId)?.post?.maxText ?? 0 : act?.max ?? 0;
   if (!max) throw new UserError("This account cannot take posts.");
   if (t.length > max) throw new UserError(msg("That is too long for {p}. The limit is {n} characters.", { p: platform(platformId)!.name, n: max }));
-  if (platformId === "youtube" && /[<>]/.test(t)) throw new UserError("YouTube does not allow < or >.");
+  if (platformId === "youtube" && kind === "post" && /[<>]/.test(t)) throw new UserError("YouTube does not allow < or >.");
   return t;
 }
 function checkOptions(o: Options = {}): Options {
   const title = o.title?.trim() || undefined;
   if (title && (title.length > 100 || /[<>]/.test(title))) throw new UserError("The title can have up to 100 characters, without < or >.");
   if (o.visibility && !["private", "unlisted", "public"].includes(o.visibility)) throw new UserError("Choose who can see the video.");
-  return { title, visibility: o.visibility, kids: !!o.kids, ai: !!o.ai };
+  return { title, visibility: o.visibility, kids: !!o.kids, ai: !!o.ai, link: o.link };
 }
 /** What still has to be fixed before this can go out, or null. */
 export async function missing(p: Post): Promise<string | null> {
   const spec = platform(p.platform), m = await getMedia(p.media_id, p.user_id);
   if (!spec?.ready()) return msg("{p} is not available right now.", { p: spec?.name ?? p.platform });
   if (p.kind === "reply") return p.content ? null : "Write something first.";
+  if (p.kind !== "post") return !spec.acts?.[p.kind] ? msg("{p} does not let apps do that.", { p: spec.name }) : p.kind === "comment" && !p.content ? "Write something first." : null;
   if (!spec.post) return "This account cannot take posts.";
   if (p.media_id && !m) return "The photo or video is gone. Please add it again.";
   if (spec.post.media === "required" && !m) return msg(spec.post.accepts.length > 1 ? "{p} needs a photo or video." : "{p} needs a video.", { p: spec.name });
@@ -56,16 +60,16 @@ export async function missing(p: Post): Promise<string | null> {
   return null;
 }
 
-type Input = { accountId: string; content: string; when?: string | null; source: string; options?: Options; mediaId?: string | null; reply?: Comment };
+type Input = { accountId: string; content: string; when?: string | null; source: string; options?: Options; mediaId?: string | null; reply?: Comment; act?: { kind: Act; id: string; about: string } };
 export async function createPost(userId: string, i: Input) {
   const [acc] = await q(`SELECT platform FROM accounts WHERE id = $1 AND user_id = $2`, [i.accountId, userId]);
   if (!acc) throw new UserError("Connect an account first.");
-  const kind = i.reply ? "reply" : "post", content = checkText(i.content, acc.platform, kind), when = checkTime(i.when), options = checkOptions(i.options);
+  const kind = i.act?.kind ?? (i.reply ? "reply" : "post"), content = checkText(i.content, acc.platform, kind), when = checkTime(i.when), options = checkOptions(i.options);
   if (i.mediaId && !(await getMedia(i.mediaId, userId))) throw new UserError("That photo or video was not found.");
   if (!(await withinLimit(`draft:${userId}`, 100, 86400))) throw new UserError("You have made a lot of drafts today. Please try tomorrow.");
   const id = newId("post");
   await q(`INSERT INTO posts (id, user_id, account_id, content, scheduled_at, source, options, media_id, kind, target_id, target_text) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11)`,
-    [id, userId, i.accountId, content, when, i.source, JSON.stringify(options), i.mediaId ?? null, kind, i.reply?.id ?? null, i.reply ? `${i.reply.author}: ${i.reply.text}`.slice(0, 1000) : null]);
+    [id, userId, i.accountId, content, when, i.source, JSON.stringify(options), i.mediaId ?? null, kind, i.act?.id ?? i.reply?.id ?? null, (i.act?.about ?? (i.reply ? `${i.reply.author}: ${i.reply.text}` : null))?.slice(0, 1000) ?? null]);
   return getPost(userId, id);
 }
 /** Any edit sends the post back to "waiting", which cancels an earlier approval. */
@@ -124,9 +128,12 @@ export async function publishDue(onlyId?: string) {
       if (problem) throw new PublishError(problem, true);
       if (p.platform === "youtube" && p.kind === "post" && !(await withinLimit("youtube-uploads", 95, 86400)))
         throw new PublishError("Too many people are uploading to YouTube today. Please try again tomorrow.", true);
+      // Likes, comments and replies each use a slice of the daily allowance Google gives the whole site.
+      if (p.platform === "youtube" && p.kind !== "post" && !(await withinLimit("youtube-actions", 150, 86400))) throw new PublishError("Too many people are using YouTube here today. Please try again tomorrow.", true);
       const spec = platform(p.platform)!, media = await getMedia(p.media_id, p.user_id);
       await using(p.user_id, p.account_id, async (c) => {
         if (p.kind === "reply") await spec.reply!(p.target_id!, p.content, c);
+        else if (p.kind !== "post") url = (await spec.acts![p.kind]!.run({ id: p.target_id!, url: p.options.link! }, p.content, c))?.url ?? p.options.link;
         else url = (await spec.publish!({ id: p.id, text: p.content, options: p.options, media }, c)).url;
       });
     } catch (e) {
@@ -154,4 +161,23 @@ export async function draftReply(userId: string, accountId: string, commentId: s
   if (!comment) throw new UserError("That comment was not found.");
   if (!text.trim()) throw new UserError("Write something first.");
   return createPost(userId, { accountId, content: text, source, reply: comment });
+}
+
+/** A like, comment or share on someone else's post. It waits for a yes like everything else. */
+export async function draftAct(userId: string, i: { accountId: string; kind: Act; link: string; text?: string; when?: string | null; source: string }) {
+  const link = readLink(i.link);
+  if (!link) throw new UserError("That link was not understood. Copy it again from the app or website.");
+  const about = await using(userId, i.accountId, async (c) => {
+    const p = platform(c.account.platform)!;
+    if (!p.acts?.[i.kind]) throw new UserError(msg("{p} does not let apps do that.", { p: p.name }));
+    if (!fits(p.id, i.kind, i.link)) throw new UserError("That link was not understood. Copy it again from the app or website.");
+    return p.describe && link.site === p.id ? p.describe(link.id, c) : link.url;
+  });
+  if (i.kind === "comment" && !i.text?.trim()) throw new UserError("Write something first.");
+  return createPost(userId, { accountId: i.accountId, content: i.text ?? "", when: i.when, source: i.source, options: { link: link.url }, act: { kind: i.kind, id: link.id, about } });
+}
+/** Only from the website: hiding is never offered to an AI app. */
+export async function hideComment(userId: string, accountId: string, commentId: string) {
+  if (!(await listComments(userId, accountId)).some((c) => c.id === commentId)) throw new UserError("That comment was not found.");
+  await using(userId, accountId, async (c) => { await platform(c.account.platform)!.hide!(commentId, c); });
 }
