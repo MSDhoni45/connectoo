@@ -2,10 +2,10 @@ import { listAccounts, using } from "./accounts";
 import type { Stats } from "./adapters/types";
 import { q } from "./db";
 import { platform } from "./platforms";
-export type Result = { id: string; account_id: string; platform: string; handle: string; via: string | null; content: string; external_url: string | null; external_ref: string; published_at: Date; stats: Stats | null; stats_at: Date | null };
+export type Result = { id: string; account_id: string; platform: string; handle: string; via: string | null; content: string; external_url: string | null; external_ref: string; published_at: Date; media_id: string | null; stats: Stats | null; stats_at: Date | null };
 /** Reads likes and comments for recent posts, at most once an hour, so visits do not use up platform limits. */
 export async function results(userId: string) {
-  const load = async () => (await q<Result>(`SELECT p.id, p.account_id, a.platform, a.handle, a.external_id AS via, p.content, p.external_url, p.external_ref, p.published_at, p.stats, p.stats_at FROM posts p JOIN accounts a ON a.id = p.account_id
+  const load = async () => (await q<Result>(`SELECT p.id, p.account_id, a.platform, a.handle, a.external_id AS via, p.content, p.external_url, p.external_ref, p.published_at, p.media_id, p.stats, p.stats_at FROM posts p JOIN accounts a ON a.id = p.account_id
     WHERE p.user_id = $1 AND p.kind = 'post' AND p.status = 'published' AND p.external_ref IS NOT NULL AND p.published_at > now() - interval '90 days' ORDER BY p.published_at DESC LIMIT 100`, [userId])).filter((r) => platform(r.platform, r.via)?.stats);
   const rows = await load(), old = rows.filter((r) => !r.stats_at || Date.now() - +new Date(r.stats_at) > 3600_000), byAccount = new Map<string, Result[]>();
   for (const r of old) byAccount.set(r.account_id, [...(byAccount.get(r.account_id) ?? []), r]);

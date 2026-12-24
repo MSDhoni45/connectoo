@@ -120,7 +120,7 @@ export function Composer({ accounts, saved, start }: { accounts: Spec[]; saved: 
   const same = (ids: string[]) => ids.length === picked.length && ids.every((id) => picked.includes(id)), groups = saved.groups.map((g) => ({ ...g, ids: g.ids.filter((id) => accounts.some((a) => a.id === id)) })).filter((g) => g.ids.length);
   return (<>
     <form action={act} className="compose" key={round} onSubmit={(e) => { last.current = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? ""; }}>
-      <fieldset><legend className="cap">{t("Post to")}</legend>
+      <div className="make"><fieldset><legend className="cap">{t("Post to")}</legend>
       {accounts.length > 1 && <div className="chips"><button type="button" aria-pressed={same(accounts.map((a) => a.id))} onClick={() => setPicked(same(accounts.map((a) => a.id)) ? [] : accounts.map((a) => a.id))}>{t("All")}</button>{groups.map((g) => <button type="button" key={g.id} aria-pressed={same(g.ids)} onClick={() => setPicked(g.ids)}>{g.name}</button>)}<button type="button" onClick={() => setSheet("groups")}><Icon name="plus" />{t("Groups")}</button></div>}<div className="apps">{accounts.map((a) => <label key={a.id}><input type="checkbox" name="account" value={a.id} checked={picked.includes(a.id)}
         onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((x) => x !== a.id))} /><Mark id={a.platform} /><strong>{t(a.name)}</strong><small>{a.handle}</small></label>)}</div></fieldset>
       <div className="group paper">
@@ -136,25 +136,31 @@ export function Composer({ accounts, saved, start }: { accounts: Spec[]; saved: 
       {(chosen.length > 1 || media.length > 0 || chosen.some((a) => a.first)) && <div className="group rows">
         {chosen.length > 1 && <label className="check"><span>{t("Different text for each account")}</span><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} /></label>}
         {media.length === 1 && chosen.some((a) => a.story) && <Story />}{media.length > 0 && <Ai />}{chosen.some((a) => a.first) && <First />}</div>}
-      {chosen.length > 0 && (words(chosen[0]).trim() || media.length > 0) && <Look who={chosen[0]} text={words(chosen[0])} media={media[0] ?? null} />}
+      </div><div className="side"><div className={chosen.some((a) => words(a).trim()) || media.length ? "previews" : "previews none"} aria-hidden="true"><small>{t("How it will look")}</small><div>{(chosen.length ? chosen : accounts.slice(0, 1)).slice(0, 8).map((a) => <Look key={a.id} who={a} text={words(a)} media={media[0] ?? null} />)}</div></div>
       <div className="switch three" role="group" aria-label={t("When?")}>{([["now", "Now"], ["queue", "Queue"], ["later", "Pick a time"]] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={when === k} onClick={() => setWhen(k)}>{t(label)}</button>)}</div>
       {when === "later" && <div className="group between"><label htmlFor="when">{t("When? (your local time)")}</label><input id="when" type="datetime-local" required value={local} onChange={(e) => setLocal(e.target.value)} /></div>}
       {when === "queue" && <p className="fine">{t("It takes the next free time.")} <a href="/calendar">{t("Change your times")}</a></p>}
       <input type="hidden" name="when" value={iso} /><input type="hidden" name="mode" value={when} /><input type="hidden" name="tz" value={tz} />
       <button className="btn wide" disabled={off}>{busy ? t("Working…") : when === "later" ? t("Schedule post") : when === "queue" ? t("Add to queue") : t("Post now")}</button>
       <button className="btn quiet wide" name="intent" value="draft" formNoValidate disabled={off || !(content.trim() || media.length)}>{t("Save as draft")}</button>
-      {s !== cleared && <Err s={s} />}{s.ok && !content && !media.length && <p className="sent" role="status">{t("Done. You can see it under Your posts.")}</p>}
+      {s !== cleared && <Err s={s} />}{s.ok && !content && !media.length && <p className="sent" role="status">{t("Done. You can see it under Your posts.")}</p>}</div>
     </form>
     <GroupSheet open={sheet === "groups"} onClose={() => setSheet(null)} groups={saved.groups} picked={picked} names={chosen.map((a) => a.handle).join(", ")} />
     <WordsSheet open={sheet === "texts"} onClose={() => setSheet(null)} texts={saved.texts} content={content} onUse={(x) => { const add = (v: string) => (v.trim() ? `${v.trimEnd()}\n\n${x}` : x); setContent(add(content)); if (split) setOwn(Object.fromEntries(chosen.map((a) => [a.id, add(words(a))]))); }} /></>
   );
 }
 
-/** Roughly how the post will look, so there are no surprises. */
+/** Roughly how the post will look, in the shape that platform uses, so there are no surprises. */
 function Look({ who, text, media }: { who: Spec; text: string; media: string | null }) {
-  const { t } = useT(), [video, setVideo] = useState(false);
-  useEffect(() => setVideo(false), [media]);
-  return <div className="group look" aria-hidden="true"><small>{t("How it will look")}</small><div className="who"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{text && <p>{text}</p>}{media && !video && <img src={`/api/media/${media}`} alt="" onError={() => setVideo(true)} />}</div>;
+  return <div className="look" data-p={who.platform}><div className="by"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{media ? <Shot id={media} /> : (who.required || !text.trim()) && <i className="empty-shot"><Icon name="photo" /></i>}{text.trim() ? <p>{text}</p> : <span className="lines"><i /><i /></span>}</div>;
+}
+/** A stored photo, or the video if that is what it is. Photos are cleared some time after posting; then `or` takes their place. */
+export function Shot({ id, or = null }: { id: string; or?: React.ReactNode }) {
+  const [kind, set] = useState<"photo" | "video" | "gone">("photo"), img = useRef<HTMLImageElement>(null);
+  useEffect(() => { set("photo"); }, [id]);
+  useEffect(() => { const e = img.current; if (e?.complete && !e.naturalWidth) set("video"); }, [id]); // it may have failed before the page woke up
+  if (kind === "gone") return or;
+  return kind === "video" ? <video className="shot" src={`/api/media/${id}#t=0.1`} muted playsInline preload="metadata" onError={() => set("gone")} /> : <img ref={img} className="shot" src={`/api/media/${id}`} alt="" loading="lazy" onError={() => set("video")} />;
 }
 const YES = { reply: "Approve and reply", like: "Approve and like", comment: "Approve and comment", share: "Approve and share" };
 export function Approval({ id, version, content, timed, when, mine, kind, spec, problem, options }: { mine: boolean; id: string; version: number; content: string; timed: boolean; when: string; kind: "post" | keyof typeof YES; spec: Spec; problem: string | null; options: Defaults }) {

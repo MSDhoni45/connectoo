@@ -10,12 +10,12 @@ import { getT } from "@/lib/i18n";
 import { platform } from "@/lib/platforms";
 export default async function Page({ searchParams }: { searchParams: Promise<{ problem?: string }> }) {
   const user = await requireUser("/accounts"), t = await getT(), { problem } = await searchParams, accounts = await listAccounts(user.id);
-  return <Shell at="accounts"><div className="column"><h1>{t("Your accounts")}</h1>
+  return <Shell at="accounts"><h1>{t("Your accounts")}</h1>
     {problem && <p className="alert" role="alert">{t(String(problem).slice(0, 200))}</p>}
     {!accounts.length && <p className="lead">{t("Press Connect beside an account. To look around first, use the practice account.")}</p>}
     <AccountLists accounts={accounts} user={user} />
     {accounts.some((a) => platform(a.platform)?.post && !a.reconnect) && <p><Link className="btn wide" href="/app">{t("Write a post")}</Link></p>}
-    <section><h2 className="cap">{t("Settings")}</h2><ul className="group rows settings">
+    <div className="column start"><section><h2 className="cap">{t("Settings")}</h2><ul className="group rows settings">
       <li><Link href="/ai"><Icon name="ai" /><span>{t("Use with your AI")}</span></Link></li>
       <li><Link href="/install"><Icon name="install" /><span>{t("Install on your phone or computer")}</span></Link></li>
       <li><Icon name="language" /><span>{t("Language")}</span><LanguagePicker /></li>
