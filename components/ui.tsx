@@ -7,6 +7,7 @@ import { island } from "@/components/island";
 import { GroupSheet, WordsSheet } from "@/components/sheet";
 import type { Group, Words } from "@/lib/saved";
 import { Icon, Mark } from "@/components/mark";
+import { Handset } from "@/components/handset";
 import type { Act } from "@/lib/links";
 import { upload } from "@vercel/blob/client";
 
@@ -117,6 +118,7 @@ export function Composer({ accounts, saved, start }: { accounts: Spec[]; saved: 
   const chosen = accounts.filter((a) => picked.includes(a.id)), twin = (a: Spec) => accounts.some((b) => b.id !== a.id && b.platform === a.platform), label = (a: Spec) => (twin(a) ? `${t(a.name)} ${a.handle}` : t(a.name)), split = each && chosen.length > 1, words = (a: Spec) => (split ? own[a.id] ?? content : content);
   const limit = Math.min(...chosen.map((a) => a.max)), count = [...content].length, left = (n: number, max: number) => <span className={n > max ? "count over" : "count"} aria-hidden="true">{max - n}</span>;
   const image = chosen.every((a) => a.image), video = chosen.every((a) => a.video), iso = when === "later" && local ? new Date(local).toISOString() : "", off = busy || uploading || !chosen.length || !(image || video);
+  const [facing, face] = useState(""), shown = chosen.find((a) => a.id === facing) ?? chosen[0] ?? accounts[0];
   const same = (ids: string[]) => ids.length === picked.length && ids.every((id) => picked.includes(id)), groups = saved.groups.map((g) => ({ ...g, ids: g.ids.filter((id) => accounts.some((a) => a.id === id)) })).filter((g) => g.ids.length);
   return (<>
     <form action={act} className="compose" key={round} onSubmit={(e) => { last.current = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? ""; }}>
@@ -136,7 +138,7 @@ export function Composer({ accounts, saved, start }: { accounts: Spec[]; saved: 
       {(chosen.length > 1 || media.length > 0 || chosen.some((a) => a.first)) && <div className="group rows">
         {chosen.length > 1 && <label className="check"><span>{t("Different text for each account")}</span><input type="checkbox" checked={each} onChange={(e) => setEach(e.target.checked)} /></label>}
         {media.length === 1 && chosen.some((a) => a.story) && <Story />}{media.length > 0 && <Ai />}{chosen.some((a) => a.first) && <First />}</div>}
-      </div><div className="side"><div className={chosen.some((a) => words(a).trim()) || media.length ? "previews" : "previews none"} aria-hidden="true"><small>{t("How it will look")}</small><div>{(chosen.length ? chosen : accounts.slice(0, 1)).slice(0, 8).map((a) => <Look key={a.id} who={a} text={words(a)} media={media[0] ?? null} />)}</div></div>
+      </div><div className="side"><div className={chosen.some((a) => words(a).trim()) || media.length ? "previews" : "previews none"}><small>{t("How it will look")}</small>{chosen.length > 1 && <div className="faces" role="group" aria-label={t("How it will look")}>{chosen.map((a) => <button type="button" key={a.id} aria-pressed={a.id === shown.id} aria-label={`${t("How it will look")}: ${label(a)}`} onClick={() => face(a.id)}><Mark id={a.platform} /></button>)}</div>}<div aria-hidden="true"><Handset><Look who={shown} text={words(shown)} media={media[0] ?? null} /></Handset></div></div>
       <div className="switch three" role="group" aria-label={t("When?")}>{([["now", "Now"], ["queue", "Queue"], ["later", "Pick a time"]] as const).map(([k, label]) => <button type="button" key={k} aria-pressed={when === k} onClick={() => setWhen(k)}>{t(label)}</button>)}</div>
       {when === "later" && <div className="group between"><label htmlFor="when">{t("When? (your local time)")}</label><input id="when" type="datetime-local" required value={local} onChange={(e) => setLocal(e.target.value)} /></div>}
       {when === "queue" && <p className="fine">{t("It takes the next free time.")} <a href="/calendar">{t("Change your times")}</a></p>}
@@ -152,7 +154,7 @@ export function Composer({ accounts, saved, start }: { accounts: Spec[]; saved: 
 
 /** Roughly how the post will look, in the shape that platform uses, so there are no surprises. */
 function Look({ who, text, media }: { who: Spec; text: string; media: string | null }) {
-  return <div className="look" data-p={who.platform}><div className="by"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{media ? <Shot id={media} /> : (who.required || !text.trim()) && <i className="empty-shot"><Icon name="photo" /></i>}{text.trim() ? <p>{text}</p> : <span className="lines"><i /><i /></span>}</div>;
+  return <div className="look" data-p={who.platform}><div className="by"><Mark id={who.platform} /><strong>{who.handle}</strong></div>{media ? <Shot id={media} /> : (who.required || !text.trim()) && <i className="empty-shot"><Icon name="photo" /></i>}<div className="react"><Icon name="heart" /><Icon name="comment" /><Icon name="share" /></div>{text.trim() ? <p>{text}</p> : <span className="lines"><i /><i /></span>}</div>;
 }
 /** A stored photo, or the video if that is what it is. Photos are cleared some time after posting; then `or` takes their place. */
 export function Shot({ id, or = null }: { id: string; or?: React.ReactNode }) {
