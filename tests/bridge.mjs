@@ -80,7 +80,7 @@ try {
   grant = false; await at(page); await go(page, "threads"); await page.getByText("Nothing was connected.").waitFor(); grant = null; await at(page); await go(page, "threads"); await page.getByText("Nothing was connected.").waitFor(); grant = true; ok("a used link, a cancelled sign-in and a false “success” connect nothing");
   await at(page); await go(page, "facebook"); await page.locator(".accounts").getByText("Page Two").waitFor();
   await go(page, "youtube"); await page.locator(".accounts").getByText("youtube.new", { exact: false }).first().waitFor(); assert.equal(state.profiles.length, 2); ok("Pages and channels connect without using more of the plan");
-  await go(page, "instagram"); await page.getByText("no free place for another Instagram").waitFor(); assert.equal(calls("POST /uploadposts/users").length, 0); ok("it stops before the plan's limit, so nothing can cost extra");
+  await at(page); await page.getByRole("link", { name: "Make room for Instagram" }).click(); await page.waitForURL("**/setup?open=instagram"); await at(page); assert.equal(await page.getByRole("button", { name: /instagram$/ }).count(), 0); assert.equal(calls("POST /uploadposts/users").length, 0); ok("it stops before the plan's limit, so nothing can cost extra");
 
   // posting
   await page.goto(`${BASE}/app`); const pick = (h) => page.locator(".apps label", { hasText: h });

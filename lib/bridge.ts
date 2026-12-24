@@ -13,12 +13,19 @@ const ownOpen = (id: string, u: Person | null) => platform(id)!.ready() && (env(
 /** A platform's own keys always win. Without them, the one key is used, for the owner only unless they chose everyone. */
 export const viaBridge = (id: string, u: Person) => bridgeOn() && id in BRIDGE && !ownOpen(id, u) && (u.is_owner || bridgeForAll());
 export const canConnect = (id: string, u: Person) => ownOpen(id, u) || viaBridge(id, u);
-let seen: { at: number; key: string; list: Profile[]; limit: number } | null = null;
+let seen: { at: number; key: string; list: Profile[]; limit: number; ok: boolean } | null = null;
 /** The plan's places, asked for once a minute at most. If the answer does not come, treat it as full. */
 async function places() {
   const key = env("UPLOADPOST_API_KEY");
-  if (!seen || seen.key !== key || Date.now() - seen.at > (mockApi() ? 0 : 60_000)) { const r = await profiles().catch(() => ({ list: [], limit: 0 })); seen = { at: Date.now(), key, list: r.list, limit: r.limit }; }
+  if (!seen || seen.key !== key || Date.now() - seen.at > (mockApi() ? 0 : 60_000)) { const r = await profiles().then((x) => ({ ...x, ok: true }), () => ({ list: [], limit: 0, ok: false })); seen = { at: Date.now(), key, list: r.list, limit: r.limit, ok: r.ok }; }
   return seen;
+}
+const roomIn = (id: string, list: Profile[], limit: number, ps: Profile[], have: Account[]) => list.length < limit || ps.some((p) => !have.some((a) => a.platform === id && !a.reconnect && viaOf(a.external_id!).user === p.username));
+/** For the owner: which platforms have used every place in the plan, so the page can say what to do instead of failing. */
+export async function fullFor(u: Person) {
+  if (!u.is_owner || !bridgeOn()) return () => false;
+  const { list, limit, ok } = await places(), have = (await listAccounts(u.id)).filter((a) => isVia(a.external_id)), ps = await allowed(u, list);
+  return (id: string) => ok && viaBridge(id, u) && !roomIn(id, list, limit, ps, have);
 }
 /** Nobody should see a Connect button that cannot work, so it only shows while there is a place for this person. */
 export async function openFor(u: Person | null) {
@@ -26,7 +33,7 @@ export async function openFor(u: Person | null) {
   if (!bridgeOn() || (!u?.is_owner && !bridgeForAll())) return own;
   if (u?.is_owner) return (id: string) => canConnect(id, u);
   const { list, limit } = await places(), have = u ? (await listAccounts(u.id)).filter((a) => isVia(a.external_id)) : [], ps = u ? await allowed(u, list) : [];
-  return (id: string) => own(id) || (id in BRIDGE && (list.length < limit || ps.some((p) => !have.some((a) => a.platform === id && !a.reconnect && viaOf(a.external_id!).user === p.username))));
+  return (id: string) => own(id) || (id in BRIDGE && roomIn(id, list, limit, ps, have));
 }
 /** Profiles Connectoo made belong to the person they were made for. The rest are the owner's own. */
 async function allowed(u: Person, list: Profile[]) {
