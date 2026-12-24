@@ -6,6 +6,7 @@ import { begin, clientIp, makeTester, requireUser, resetPassword, safeNext, sign
 import { cookies } from "next/headers";
 import { LANGS } from "@/lib/languages";
 import { claimOwner, FIELDS, loadSettings, saveSettings } from "@/lib/settings";
+import { env } from "@/lib/config";
 import { q, withinLimit } from "@/lib/db";
 import { addSaved, removeSaved } from "@/lib/saved";
 import { nextSlot, saveQueue } from "@/lib/queue";
@@ -56,6 +57,12 @@ export async function becomeOwner(_: State, f: FormData): Promise<State> {
 export async function saveKeys(_: State, f: FormData): Promise<State> {
   const u = await requireUser("/setup");
   if (!u.is_owner) return { error: "Only the owner can change this." };
+  // One key without the other never works, so say so instead of "Saved".
+  await loadSettings(true);
+  if (text(f, "clear") !== "yes") for (const id of FIELDS.filter((k) => k.endsWith("_CLIENT_ID") && f.has(k))) {
+    const has = (k: string) => !!(text(f, k).trim() || env(k));
+    if (has(id) !== has(id.replace("_ID", "_SECRET"))) return { error: "Both keys are needed: the Client ID and the Client Secret. Nothing was saved." };
+  }
   const r = await guard(() => saveSettings(Object.fromEntries(FIELDS.filter((k) => f.has(k)).map((k) => [k, text(f, k).trim()])), text(f, "clear") === "yes")); revalidatePath("/setup");
   if (r.error || !text(f, "UPLOADPOST_API_KEY")) return r;
   // Try the key straight away, then add what is already connected there.
