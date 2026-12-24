@@ -2,7 +2,7 @@ import { callbackUrl, finishOAuth, saveAccount } from "@/lib/accounts";
 import { googleLogin } from "@/lib/adapters/google";
 import { currentUser, startSession } from "@/lib/auth";
 import { APP_URL } from "@/lib/config";
-import { UserError } from "@/lib/errors";
+import { msg, PublishError, UserError } from "@/lib/errors";
 import { platform } from "@/lib/platforms";
 import { refusal } from "@/lib/refusal";
 
@@ -26,6 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
     return go("/accounts");
   } catch (e) {
     console.error("connect failed", id, e instanceof Error ? e.message.slice(0, 80) : "error");
+    if (e instanceof PublishError && e.why) return go(home, msg("{p} did not allow the connection. Reason: {why}", { p: login ? "Google" : platform(id)?.name ?? id, why: e.why }));
     return go(home, e instanceof UserError ? e.message : "That did not work. Please try again.");
   }
 }

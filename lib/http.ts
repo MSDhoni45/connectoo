@@ -22,9 +22,18 @@ export async function call(url: string, { token, json, form, final = false, time
   }
   if (res.ok) return res;
   // Log only where and what, never the reply, which could contain private details.
-  console.error("platform error", new URL(url).host, res.status);
-  if (res.status === 401) throw new PublishError("Please reconnect this account.", true, true);
-  if (res.status === 429) throw new PublishError("The platform says you have posted too much for now. Try again later.", true);
-  if (res.status >= 500) throw new PublishError(final ? "The platform had a problem. Check the account before trying again." : "The platform is having problems. Please try again later.", !final);
-  throw new PublishError("The platform did not accept this. Check the text, photo or video and your account permissions.", true, false, true);
+  // The one exception is the short error code of a refused sign-in, such as invalid_client.
+  const why = form?.grant_type ? await signInError(res) : "";
+  console.error("platform error", new URL(url).host, res.status, why);
+  throw Object.assign(problem(res.status, final), { why: res.status < 500 && res.status !== 429 ? why : "" });
+}
+function problem(status: number, final: boolean) {
+  if (status === 401) return new PublishError("Please reconnect this account.", true, true);
+  if (status === 429) return new PublishError("The platform says you have posted too much for now. Try again later.", true);
+  if (status >= 500) return new PublishError(final ? "The platform had a problem. Check the account before trying again." : "The platform is having problems. Please try again later.", !final);
+  return new PublishError("The platform did not accept this. Check the text, photo or video and your account permissions.", true, false, true);
+}
+async function signInError(res: Response) {
+  const e = await res.json().then((b) => b?.error, () => ""), code = typeof e === "string" ? e : "";
+  return /^[\w.-]{1,60}$/.test(code) ? code : "";
 }

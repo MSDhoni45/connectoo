@@ -16,7 +16,7 @@ const until = async (fn, label) => { for (let i = 0; i < 60; i++) { if (await fn
 const jwt = (s, k) => `${k}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + s })).toString("base64url")}.x`, BS = jwt(7200, "two"); let tgAdmin = false;
 const JPEG = Buffer.from("ffd8ff", "hex");
 
-let refuse = "";
+let refuse = "", badKey = false;
 const mock = createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks), url = new URL(req.url, MOCK), path = url.pathname, key = `${req.method} ${path}`, auth = req.headers.authorization;
@@ -33,7 +33,7 @@ const mock = createServer(async (req, res) => {
   }
   const grant = (pkce) => { const c = codes.get(body.code); codes.delete(body.code); return c && c.redirect === body.redirect_uri && (!pkce || c.challenge === createHash("sha256").update(body.code_verifier ?? "").digest("base64url")) ? c : null; };
   switch (key) {
-    case "POST /www.linkedin.com/oauth/v2/accessToken": return grant() && body.client_secret === "li-s" ? send(200, { access_token: "li-t", expires_in: 5184000 }) : send(400, {});
+    case "POST /www.linkedin.com/oauth/v2/accessToken": if (badKey) return send(401, { error: "invalid_client", error_description: "private words" }); return grant() && body.client_secret === "li-s" ? send(200, { access_token: "li-t", expires_in: 5184000 }) : send(400, {});
     case "GET /api.linkedin.com/v2/userinfo": return need("li-t") && send(200, { sub: "abc", name: "Ada Test" });
     case "POST /api.linkedin.com/v2/assets": return need("li-t") && send(200, { value: { asset: "urn:li:digitalmediaAsset:1", uploadMechanism: { "com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest": { uploadUrl: "https://api.linkedin.com/mediaUpload/1" } } } });
     case "PUT /api.linkedin.com/mediaUpload/1": return raw.subarray(0, 3).equals(JPEG) ? send(201, {}) : send(400, {});
@@ -148,7 +148,8 @@ try {
   const evil = await browser.newContext(), ep = await evil.newPage(); await ep.goto(BASE); await ep.getByRole("button", { name: "Continue with Google" }).click(); await ep.waitForURL("**/app");
   await page.goto(`${BASE}/connect/linkedin/callback?code=li-x&state=made-up`); await page.getByText("took too long").waitFor(); ok("a forged connection link is refused");
   for (const [why, says] of [["unauthorized_scope_error", "Reason: unauthorized_scope_error"], ["user_cancelled_login", "Nothing was connected."]]) { refuse = why; await page.goto(`${BASE}/accounts`); await page.getByRole("button", { name: "Connect linkedin" }).or(page.getByRole("button", { name: "Add another linkedin" })).first().click(); await page.getByText(says).waitFor(); }
-  refuse = ""; ok("when a platform refuses, the page says why");
+  refuse = ""; badKey = true; await page.goto(`${BASE}/accounts`); await page.getByRole("button", { name: "Connect linkedin" }).or(page.getByRole("button", { name: "Add another linkedin" })).first().click(); await page.getByText("Reason: invalid_client").waitFor(); assert.equal(await page.getByText("private words").count(), 0); badKey = false;
+  ok("when a platform refuses, the page says why");
 
   const png = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 900; c.getContext("2d").fillRect(0, 0, 300, 900); return c.toDataURL("image/png").split(",")[1]; }), "base64");
   const photo = join(DATA_DIR, "tall.png"), movie = join(DATA_DIR, "clip.mp4"), fake = join(DATA_DIR, "fake.mp4");

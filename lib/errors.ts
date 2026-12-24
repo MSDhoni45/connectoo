@@ -10,5 +10,7 @@ export function fill(text: string, find: (key: string) => string = (k) => k) {
 export class UserError extends Error {}
 /** certain = we know for sure that nothing was posted, so trying again is safe. */
 export class PublishError extends UserError {
+  /** The platform's own short error code, when it refused our keys or a sign-in. */
+  why = "";
   constructor(message: string, public certain: boolean, public reconnect = false, public rejected = reconnect) { super(message); }
 }
