@@ -436,5 +436,18 @@
 "Followers": "Pengikut",
 "People reached": "Orang yang dijangkau",
 "{p} did not allow the connection. Reason: {why}": "{p} tidak mengizinkan koneksi. Alasan: {why}",
-"Use email instead": "Gunakan email saja"
+"Use email instead": "Gunakan email saja",
+"How should the photos look?": "Bagaimana tampilan fotonya?",
+"Separate photos": "Foto terpisah",
+"One collage": "Satu kolase",
+"Your collage": "Kolase Anda",
+"Shape": "Bentuk",
+"Square": "Persegi",
+"Tall": "Tegak",
+"Wide": "Lebar",
+"White borders": "Tepi putih",
+"Move earlier": "Pindah ke depan",
+"Making your collage\u2026": "Membuat kolase…",
+"Choose 2 to 10 photos for a collage.": "Pilih 2 sampai 10 foto untuk kolase.",
+"Collages are not available on this site.": "Kolase tidak tersedia di situs ini."
 }

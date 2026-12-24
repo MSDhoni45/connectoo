@@ -13,6 +13,7 @@ const BASE = "http://localhost:3141", MOCK = "http://localhost:3142", KEY = "up-
 let n = 0; const log = [], ok = (m) => console.log(`ok ${++n} - ${m}`), calls = (k) => log.filter((l) => l.key === k);
 const until = async (fn, label) => { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise((r) => setTimeout(r, 150)); } throw new Error(`timed out: ${label}`); };
 const png = await sharp({ create: { width: 40, height: 40, channels: 4, background: "#0af" } }).png().toBuffer(), jpg = await sharp(png).flatten().jpeg().toBuffer(); writeFileSync(join(DIR, "p.jpg"), jpg);
+for (const [n, background] of [["c1", "#d11"], ["c2", "#1a1"], ["c3", "#11d"]]) writeFileSync(join(DIR, `${n}.jpg`), await sharp({ create: { width: 600, height: 400, channels: 3, background } }).jpeg().toBuffer());
 // The pretend service keeps its own list, in the shape the real one answers with.
 const ig = (u) => ({ username: u, handle: u, display_name: u, reauth_required: false });
 const state = { limit: 2, used: 0, profiles: [{ username: "default", social_accounts: { instagram: ig("rohit.demo"), linkedin: "" } }, { username: "second", social_accounts: { instagram: ig("freak.demo") } }] };
@@ -89,6 +90,18 @@ try {
   await until(() => calls("POST /upload_photos").length, "upload"); const f = calls("POST /upload_photos")[0].body; assert.deepEqual([f.get("user"), f.get("platform[]"), f.get("title"), f.get("media_type"), f.get("async_upload")], ["default", "instagram", "Fresh colours", "IMAGE", "true"]); assert.deepEqual(fetched, [[200, "image/jpeg"]]);
   await until(async () => { await page.goto(`${BASE}/app`); return page.locator('.posts a[href="https://www.instagram.com/p/900"]').count(); }, "posted"); ok("a photo goes out to the right Instagram account and its link comes back");
 
+  // collage
+  { await page.goto(`${BASE}/app`); for (const b of await page.locator(".apps input:checked").all()) await b.uncheck({ force: true });
+    await pick("@rohit.demo").locator("input").check({ force: true }); await page.locator('.compose input[type="file"], .write input[type="file"]').first().setInputFiles(["c1", "c2", "c3"].map((n) => join(DIR, `${n}.jpg`)));
+    await until(async () => (await page.locator(".photos li").count()) === 3, "3 photos"); assert.equal(await page.locator(".collage").count(), 0);
+    const size = () => page.locator(".collage").evaluate(async (x) => { await x.decode(); return `${x.naturalWidth}x${x.naturalHeight}`; }).catch(() => "");
+    const corner = () => page.locator(".collage").evaluate(async (x) => { await x.decode(); const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; const g = c.getContext("2d"); g.drawImage(x, 0, 0); const [r, gg, b] = g.getImageData(60, 60, 1, 1).data; return r > 150 ? "red" : gg > 100 ? "green" : b > 150 ? "blue" : "?"; }).catch(() => "");
+    await page.getByRole("button", { name: "One collage" }).click(); await until(async () => (await size()) === "1080x1080", "square"); assert.equal(await corner(), "red");
+    await page.getByRole("button", { name: "Tall" }).click(); await until(async () => (await size()) === "1080x1350", "tall"); await page.getByRole("button", { name: "White borders" }).click();
+    await page.getByRole("button", { name: "Move earlier" }).first().click(); await until(async () => (await corner()) === "green", "new order"); await snap(page, "4-collage");
+    const was = calls("POST /upload_photos").length; await page.getByLabel("What do you want to say?").fill("Three in one"); await page.getByRole("button", { name: "Post now" }).click(); await until(() => calls("POST /upload_photos").length > was, "collage post");
+    const c = calls("POST /upload_photos").at(-1).body; assert.equal(c.getAll("photos[]").length, 1); assert.equal(c.get("title"), "Three in one"); ok("three photos become one collage, in the chosen shape and order"); }
+
   await page.goto(`${BASE}/comments`); await page.getByText("Lovely! <b>x</b>").waitFor(); assert.equal(await page.getByText("my own").count(), 0); const talk = page.locator(".talk").first();
   await talk.getByLabel("Your reply").fill("Thank you!"); await talk.getByRole("button", { name: "Reply" }).click(); await until(() => calls("POST /uploadposts/comments/create").length, "reply"); assert.deepEqual(calls("POST /uploadposts/comments/create")[0].body, { platform: "instagram", user: "default", comment_id: "c1", message: "Thank you!" });
   await page.goto(`${BASE}/comments`); await page.locator(".talk").first().getByRole("button", { name: "Hide" }).click(); await page.getByText("Hidden from everyone else.").waitFor(); assert.equal(calls("POST /uploadposts/comments/action")[0].body.action, "hide"); ok("comments can be read, answered and hidden");
@@ -106,6 +119,12 @@ try {
   for (const bad of ["https://127.0.0.1/a.jpg", "https://localhost/a.jpg", "https://files.example.com/page.html"]) assert.ok((await tool("create_draft", { account_id: acc, text: "x", media_urls: [bad] })).error, bad);
   await new Promise((r) => setTimeout(r, 1500)); assert.equal(sent(), before); await page.goto(`${BASE}/app`); await snap(page, "4-approve"); await page.locator(`#${d.post_id}`).getByRole("button", { name: "Approve and post" }).click(); await until(() => sent() === before + 1, "approved"); await until(async () => (await tool("get_post", { post_id: d.post_id })).status === "published", "live");
   const g = calls("POST /upload_photos").at(-1).body; assert.equal(g.getAll("photos[]").length, 2); assert.equal(g.get("is_ai_generated"), "true"); assert.deepEqual(fetched.map((x) => x[1]), ["image/jpeg", "image/jpeg"]); ok("the AI adds photos from links, and they go out only after a yes");
+  { const two = ["https://files.example.com/a.png", "https://files.example.com/b.jpg"], soon = new Date(Date.now() + 9000).toISOString(), was = calls("POST /upload_photos").length;
+    const c = await tool("create_draft", { account_id: acc, text: "Later collage", media_urls: two, collage: "wide", scheduled_at: soon }), m = await tool("create_draft", { account_id: acc, text: "Later set", media_urls: two, scheduled_at: soon }); assert.deepEqual([c.files_attached, m.files_attached], [1, 2]);
+    assert.match((await tool("create_draft", { account_id: acc, text: "x", media_urls: two.slice(1), collage: "wide" })).error, /2 to 10/);
+    for (const x of [c, m]) { await page.goto(`${BASE}/app`); await page.locator(`#${x.post_id}`).getByRole("button", { name: /Approve/ }).click(); await until(async () => (await tool("get_post", { post_id: x.post_id })).status === "scheduled", "scheduled"); }
+    assert.ok(Date.now() < Date.parse(soon), "test too slow to prove the wait"); assert.equal(calls("POST /upload_photos").length, was); await until(() => calls("POST /upload_photos").length === was + 2, "both go out", 25000); assert.ok(Date.now() >= Date.parse(soon));
+    assert.deepEqual(calls("POST /upload_photos").slice(was).map((x) => x.body.getAll("photos[]").length).sort(), [1, 2]); ok("a collage and a set of photos wait for their time, then go out"); }
   state.used = 10; const e = await tool("create_draft", { account_id: acc, text: "Too many", media_urls: ["https://files.example.com/b.jpg"] }), was = sent(); await page.goto(`${BASE}/app`); await page.locator(`#${e.post_id}`).getByRole("button", { name: "Approve and post" }).click();
   await until(async () => (await tool("get_post", { post_id: e.post_id })).status === "failed", "limit"); assert.match((await tool("get_post", { post_id: e.post_id })).problem, /used up.*2027-01-21/); assert.equal(sent(), was); state.used = 3; ok("when the month's posts are used up it says so and sends nothing");
 

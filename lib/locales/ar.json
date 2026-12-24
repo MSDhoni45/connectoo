@@ -436,5 +436,18 @@
 "Followers": "المتابعون",
 "People reached": "الأشخاص الذين وصلت إليهم",
 "{p} did not allow the connection. Reason: {why}": "لم يسمح {p} بالاتصال. السبب: {why}",
-"Use email instead": "استخدم البريد الإلكتروني بدلاً من ذلك"
+"Use email instead": "استخدم البريد الإلكتروني بدلاً من ذلك",
+"How should the photos look?": "كيف تظهر الصور؟",
+"Separate photos": "صور منفصلة",
+"One collage": "صورة مجمّعة",
+"Your collage": "صورتك المجمّعة",
+"Shape": "الشكل",
+"Square": "مربع",
+"Tall": "طولي",
+"Wide": "عرضي",
+"White borders": "حواف بيضاء",
+"Move earlier": "تقديم",
+"Making your collage\u2026": "جارٍ إنشاء الصورة المجمّعة…",
+"Choose 2 to 10 photos for a collage.": "اختر من 2 إلى 10 صور للصورة المجمّعة.",
+"Collages are not available on this site.": "الصور المجمّعة غير متاحة في هذا الموقع."
 }

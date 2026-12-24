@@ -81,8 +81,8 @@ export async function mediaBlob(m: Media): Promise<Blob> {
   return res.blob();
 }
 
-export async function saveMedia(userId: string, body: ReadableStream<Uint8Array>) {
-  await uploadLimit(userId);
+export async function saveMedia(userId: string, body: ReadableStream<Uint8Array>, counted = true) {
+  if (counted) await uploadLimit(userId);
   await mkdir(MEDIA_DIR, { recursive: true });
   const id = newId("med"), path = mediaPath(id);
   let size = 0;

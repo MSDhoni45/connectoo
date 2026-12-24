@@ -27,10 +27,27 @@ async function preparePhoto(file: File, fit: boolean) {
   const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
   return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("That photo could not be opened."))), "image/jpeg", 0.9));
 }
+const SHAPE = { square: "Square", tall: "Tall", wide: "Wide" };
 function MediaPicker({ image, video, fit, required, max, value, onBusy, onChange }: { image: boolean; video: boolean; fit: boolean; required: boolean; max: number; value: string[]; onBusy: (b: boolean) => void; onChange: (ids: string[]) => void }) {
   const { t, blob } = useT();
   const [state, set] = useState<{ busy?: boolean; error?: string }>({}), [kinds, setKinds] = useState<Record<string, string>>({});
-  const add = image && video ? "Add a photo or video" : image ? "Add a photo" : "Add a video", isVideo = value.some((id) => kinds[id]?.startsWith("video/"));
+  const [parts, setParts] = useState(value), [one, setOne] = useState({ on: false, shape: "square", border: true }), turn = useRef(0), made = useRef("");
+  useEffect(() => { if (parts.length > max && !one.on && !blob && !state.busy) use(parts); }, [max]); // eslint-disable-line
+  const most = image && !blob ? Math.max(max, 10) : max;
+  /** Keeps the person's own photos, and hands on either those or one picture made of them. */
+  async function use(list: string[], look = one) {
+    const mine = ++turn.current, on = list.length > 1 && !blob && (look.on || list.length > max);
+    setParts(list); setOne({ ...look, on });
+    if (!on) { set({}); onBusy(false); return onChange(list); }
+    set({ busy: true }); onBusy(true);
+    try {
+      const r = await (await fetch("/api/media/collage", { method: "POST", body: JSON.stringify({ ids: list, shape: look.shape, border: look.border, old: made.current || undefined }) })).json().catch(() => ({ error: "That did not work. Please try again." }));
+      if (mine !== turn.current) return;
+      if (r.error) throw new Error(r.error);
+      made.current = r.id; onChange([r.id]); set({});
+    } catch (e) { if (mine === turn.current) { setOne({ ...look, on: false }); onChange(list); set({ error: (e as Error).message }); } } finally { if (mine === turn.current) onBusy(false); }
+  }
+  const add = image && video ? "Add a photo or video" : image ? "Add a photo" : "Add a video", isVideo = parts.some((id) => kinds[id]?.startsWith("video/"));
   async function send(file: File) {
     const isPhoto = file.type.startsWith("image/");
     const body = isPhoto ? await preparePhoto(file, fit) : file, lost = { error: "The upload did not finish. Please try again." };
@@ -48,18 +65,21 @@ function MediaPicker({ image, video, fit, required, max, value, onBusy, onChange
   async function pick(list: File[]) {
     if (!list.length) return;
     set({ busy: true }); onBusy(true);
-    let now = value;
+    let now = parts;
     try {
       for (const f of list) { const r = await send(f), clip = r.mime.startsWith("video/");
-        setKinds((k) => ({ ...k, [r.id]: r.mime })); now = clip || isVideo ? [r.id] : [...now, r.id].slice(0, Math.max(1, max)); onChange(now); if (clip) break; }
-      set({});
-    } catch (e) { set({ error: (e as Error).message }); } finally { onBusy(false); }
+        setKinds((k) => ({ ...k, [r.id]: r.mime })); now = clip || isVideo ? [r.id] : [...now, r.id].slice(0, Math.max(1, most)); setParts(now); if (clip) break; }
+      await use(now);
+    } catch (e) { onChange(now.length > max ? now.slice(0, max) : now); setParts(now.length > max ? now.slice(0, max) : now); set({ error: (e as Error).message }); onBusy(false); }
   }
   return <div className="photos">
     <input type="hidden" name="media" value={value.join(",")} />
-    {value.length > 0 && <ul>{value.map((id) => <li key={id}><Preview id={id} kind={kinds[id]} /><button type="button" className="round drop" aria-label={t("Remove")} onClick={() => onChange(value.filter((x) => x !== id))} /></li>)}</ul>}
-    {(value.length < max || isVideo || !value.length) && <label className="add file"><Icon name="photo" /><span>{state.busy ? t("Uploading…") : t(value.length && !isVideo ? "Add more" : isVideo ? "Change video" : add)}</span>
-      <input type="file" multiple={image && max > 1} accept={[image && "image/*", video && "video/mp4,video/quicktime"].filter(Boolean).join(",")} disabled={state.busy} onChange={(e) => { pick([...(e.target.files ?? [])]); e.target.value = ""; }} />{required && !value.length && <small>{t("Needed")}</small>}</label>}
+    {parts.length > 1 && !isVideo && !blob && <div className="switch" role="group" aria-label={t("How should the photos look?")}>{([[false, "Separate photos"], [true, "One collage"]] as const).map(([on, label]) => <button type="button" key={label} aria-pressed={one.on === on} disabled={state.busy || (!on && parts.length > max)} onClick={() => use(parts, { ...one, on })}>{t(label)}</button>)}</div>}
+    {one.on && value.length === 1 && value[0] !== parts[0] && <img className={`collage${state.busy ? " wait" : ""}`} src={`/api/media/${value[0]}`} alt={t("Your collage")} />}
+    {one.on && <div className="looks"><div className="chips" role="group" aria-label={t("Shape")}>{(Object.keys(SHAPE) as (keyof typeof SHAPE)[]).map((x) => <button type="button" key={x} aria-pressed={one.shape === x} disabled={state.busy} onClick={() => use(parts, { ...one, shape: x })}>{t(SHAPE[x])}</button>)}<button type="button" aria-pressed={one.border} disabled={state.busy} onClick={() => use(parts, { ...one, border: !one.border })}>{t("White borders")}</button></div></div>}
+    {parts.length > 0 && <ul className={one.on ? "small" : ""}>{parts.map((id, i) => <li key={id}><Preview id={id} kind={kinds[id]} />{i > 0 && !isVideo && <button type="button" className="round back earlier" aria-label={t("Move earlier")} disabled={state.busy} onClick={() => use(parts.with(i, parts[i - 1]).with(i - 1, id))} />}<button type="button" className="round drop" aria-label={t("Remove")} disabled={state.busy} onClick={() => use(parts.filter((x) => x !== id))} /></li>)}</ul>}
+    {(parts.length < most || isVideo || !parts.length) && <label className="add file"><Icon name="photo" /><span>{state.busy ? t(one.on ? "Making your collage…" : "Uploading…") : t(parts.length && !isVideo ? "Add more" : isVideo ? "Change video" : add)}</span>
+      <input type="file" multiple={image && most > 1} accept={[image && "image/*", video && "video/mp4,video/quicktime"].filter(Boolean).join(",")} disabled={state.busy} onChange={(e) => { pick([...(e.target.files ?? [])]); e.target.value = ""; }} />{required && !parts.length && <small>{t("Needed")}</small>}</label>}
     {state.error && <p className="error" role="alert">{t(state.error)}</p>}
   </div>;
 }

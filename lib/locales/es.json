@@ -436,5 +436,18 @@
 "Followers": "Seguidores",
 "People reached": "Personas alcanzadas",
 "{p} did not allow the connection. Reason: {why}": "{p} no permitió la conexión. Motivo: {why}",
-"Use email instead": "Usar el correo en su lugar"
+"Use email instead": "Usar el correo en su lugar",
+"How should the photos look?": "¿Cómo deben verse las fotos?",
+"Separate photos": "Fotos separadas",
+"One collage": "Un collage",
+"Your collage": "Tu collage",
+"Shape": "Forma",
+"Square": "Cuadrado",
+"Tall": "Vertical",
+"Wide": "Horizontal",
+"White borders": "Bordes blancos",
+"Move earlier": "Mover antes",
+"Making your collage\u2026": "Creando tu collage…",
+"Choose 2 to 10 photos for a collage.": "Elige de 2 a 10 fotos para un collage.",
+"Collages are not available on this site.": "Los collages no están disponibles en este sitio."
 }
