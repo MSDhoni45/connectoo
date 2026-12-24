@@ -65,7 +65,7 @@ const browser = await chromium.launch();
 try {
   await until(async () => { try { return (await fetch(BASE)).ok; } catch { return false; } }, "server");
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(); page.setDefaultTimeout(10000);
-  await page.goto(BASE); await page.getByLabel("Your email").fill("many@example.com"); await page.getByRole("button", { name: "Continue with email" }).click(); await page.getByLabel("Choose a password").fill("correct horse 42"); await page.getByRole("button", { name: "Create my free account" }).click(); await page.waitForURL("**/app");
+  await page.goto(BASE); await page.getByText("Use email instead").click(); await page.getByLabel("Your email").fill("many@example.com"); await page.getByRole("button", { name: "Continue with email" }).click(); await page.getByLabel("Choose a password").fill("correct horse 42"); await page.getByRole("button", { name: "Create my free account" }).click(); await page.waitForURL("**/app");
   const add = async (id, person, handle) => { who = person; await page.goto(`${BASE}/accounts`); await Promise.all([page.waitForResponse((r) => r.url().includes(`/connect/${id}/callback`)), page.getByRole("button", { name: new RegExp(`^(Connect|Add another) ${id}$`) }).click()]); await page.waitForURL("**/accounts"); await page.locator(".accounts").getByText(handle, { exact: true }).waitFor(); };
   for (const i of [1, 2, 3, 4]) await add("instagram", i, `@shop${i}`);
   for (const i of [1, 2, 3]) { await add("linkedin", i, `Person ${i}`); await add("x", i, `@xperson${i}`); }

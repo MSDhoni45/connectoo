@@ -435,5 +435,6 @@
 "Not open yet": "غير متاحة بعد",
 "Followers": "المتابعون",
 "People reached": "الأشخاص الذين وصلت إليهم",
-"{p} did not allow the connection. Reason: {why}": "لم يسمح {p} بالاتصال. السبب: {why}"
+"{p} did not allow the connection. Reason: {why}": "لم يسمح {p} بالاتصال. السبب: {why}",
+"Use email instead": "استخدم البريد الإلكتروني بدلاً من ذلك"
 }

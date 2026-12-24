@@ -134,7 +134,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1 }), page = await ctx.newPage(); page.setDefaultTimeout(10000);
   const snap = (name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   await page.goto(BASE); await snap("1-home");
-  await page.getByLabel("Your email").fill("e@example.com"); await page.getByRole("button", { name: "Continue with email" }).click(); await page.getByText("Enter the 6-digit code we sent to e@example.com.").waitFor();
+  assert.equal(await page.getByLabel("Your email").isVisible(), false); await page.getByText("Use email instead").click(); await page.getByLabel("Your email").fill("e@example.com"); await page.getByRole("button", { name: "Continue with email" }).click(); await page.getByText("Enter the 6-digit code we sent to e@example.com.").waitFor();
   const mail = calls("POST /api.resend.com/emails")[0].body; const sent = /^\d{6}/.exec(mail.subject)[0]; assert.ok(mail.text.includes(sent)); assert.ok(!(await page.content()).includes(sent)); ok("the sign-in code is emailed, and never shown on screen");
   await page.goto(BASE); await page.getByRole("button", { name: "Continue with Google" }).click(); await page.waitForURL("**/app"); ok("sign in with Google");
 

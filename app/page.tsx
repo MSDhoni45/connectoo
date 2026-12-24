@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { googleSignIn } from "@/app/actions";
-import { Icon, Mark, type IconName } from "@/components/mark";
+import { GoogleG, Icon, Mark, type IconName } from "@/components/mark";
 import { Phone } from "@/components/phone";
 import { Shell } from "@/components/shell";
 import { SignIn } from "@/components/ui";
@@ -23,8 +23,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       <p className="lead">{t("Write once, or ask your AI. Nothing goes out until you say yes.")}</p>
       <div className="enter" id="join">
         {p.problem && <p className="alert" role="alert">{t(String(p.problem).slice(0, 200))}</p>}
-        {googleReady() && <><form action={googleSignIn}><input type="hidden" name="next" value={next} /><button className="btn quiet wide">{t("Continue with Google")}</button></form><p className="or">{t("or")}</p></>}
-        <SignIn next={next} />
+        {googleReady() ? <><form action={googleSignIn}><input type="hidden" name="next" value={next} /><button className="btn wide google"><GoogleG />{t("Continue with Google")}</button></form>
+          <details className="instead"><summary>{t("Use email instead")}</summary><SignIn next={next} /></details></> : <SignIn next={next} />}
         <p className="fine">{t("By continuing you agree to the terms and privacy policy.")} <a href="/terms">{t("Terms")}</a>, <a href="/privacy">{t("Privacy")}</a></p></div></div>
       <div><Phone /><p className="fine">{t("This is a demo. Nothing is posted.")}</p></div></section>
     <section className="ai"><div><h2>{t("Ask in the app you already use")}</h2><p className="lead">{t("Paste one link into Claude, ChatGPT or Grok and press Allow. It writes, you decide.")}</p><a className="more" href="/install">{t("See how to add it")}</a></div>

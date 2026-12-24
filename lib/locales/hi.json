@@ -435,5 +435,6 @@
 "Not open yet": "अभी शुरू नहीं हुए",
 "Followers": "फ़ॉलोअर",
 "People reached": "लोगों तक पहुँच",
-"{p} did not allow the connection. Reason: {why}": "{p} ने कनेक्शन की अनुमति नहीं दी। कारण: {why}"
+"{p} did not allow the connection. Reason: {why}": "{p} ने कनेक्शन की अनुमति नहीं दी। कारण: {why}",
+"Use email instead": "इसके बजाय ईमेल इस्तेमाल करें"
 }

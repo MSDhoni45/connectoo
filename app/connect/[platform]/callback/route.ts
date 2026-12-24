@@ -15,6 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   const s = await finishOAuth(id, p.get("state"), user?.id ?? null);
   if (!s) return go(home, "That took too long or was opened twice. Please try again.");
   const code = p.get("code");
+  if (!code && login) { refusal("Google", id, p); return go(home, "That did not work. Please try again."); }
   if (!code) return go(home, refusal(platform(id)?.name ?? "Google", id, p));
   try {
     const args = { code, verifier: s.verifier, redirect: callbackUrl(id), server: s.server ?? undefined };

@@ -435,5 +435,6 @@
 "Not open yet": "Aún no disponibles",
 "Followers": "Seguidores",
 "People reached": "Personas alcanzadas",
-"{p} did not allow the connection. Reason: {why}": "{p} no permitió la conexión. Motivo: {why}"
+"{p} did not allow the connection. Reason: {why}": "{p} no permitió la conexión. Motivo: {why}",
+"Use email instead": "Usar el correo en su lugar"
 }

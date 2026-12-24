@@ -435,5 +435,6 @@
 "Not open yet": "Belum tersedia",
 "Followers": "Pengikut",
 "People reached": "Orang yang dijangkau",
-"{p} did not allow the connection. Reason: {why}": "{p} tidak mengizinkan koneksi. Alasan: {why}"
+"{p} did not allow the connection. Reason: {why}": "{p} tidak mengizinkan koneksi. Alasan: {why}",
+"Use email instead": "Gunakan email saja"
 }

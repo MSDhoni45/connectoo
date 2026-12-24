@@ -100,3 +100,5 @@ main p:has(>.btn.wide)+*{margin-top:2.2rem}
 .key{text-align:center;padding:1.6rem 1.25rem}.key p{color:var(--soft);margin:.4rem auto 1.1rem;max-width:30rem;text-wrap:pretty}.stackup{display:flex;justify-content:center;margin-bottom:.9rem}.stackup .mark{box-shadow:none;outline:0;margin-inline-start:-.55rem;border:2px solid var(--card);width:3rem;height:3rem}
 .later{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem 1.2rem}.later li{display:flex;align-items:center;gap:.5rem;min-height:2.75rem}.later .mark{width:1.9rem;height:1.9rem;font-size:.75rem}.later a{display:inline-flex;align-items:center;min-height:2.75rem}
 .totals.whole{grid-template-columns:repeat(3,1fr);gap:.8rem .6rem}.totals.whole dd{font-size:1.3rem}.totals.whole dt{font-size:.875rem}section.key{margin-bottom:2rem}
+.enter .google{background:#fff;color:#1f1f1f;border:1px solid #747775;gap:.7rem}.enter .google:hover{background:#f7f8f8}.enter .google:active{background:#eceded}
+.instead{margin-top:.5rem}.instead summary{justify-content:center;color:var(--tint);font-weight:500}.instead[open] summary{margin-bottom:.5rem}
