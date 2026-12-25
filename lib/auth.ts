@@ -77,7 +77,7 @@ export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [u] = await q<User>(
-    `SELECT u.id, COALESCE(u.username, u.email) AS name, u.is_owner, u.is_tester FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = $1 AND s.expires_at > now()`, [hash(token)]);
+    `SELECT u.id, COALESCE(u.username, u.email) AS name, u.is_owner, u.is_tester, u.up_key_enc IS NOT NULL AS has_key FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = $1 AND s.expires_at > now()`, [hash(token)]);
   return u ?? null;
 }
 

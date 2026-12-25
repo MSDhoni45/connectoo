@@ -6,8 +6,8 @@ import { seal, unseal } from "./crypto";
 import { q } from "./db";
 import { msg, PublishError, UserError } from "./errors";
 import { platform } from "./platforms";
-import { isVia } from "./adapters/bridge";
-import { release, releaseAll } from "./bridge";
+import { isVia, viaOf } from "./adapters/bridge";
+import { ownKey, release, releaseAll } from "./bridge";
 import type { Ctx, Insights, Tokens } from "./adapters/types";
 
 export type Account = { id: string; user_id: string; platform: string; handle: string; reconnect: boolean; expires_at: Date | null; external_id: string | null; access_enc: string | null; refresh_enc: string | null; insights: Insights | null; insights_at: Date | null };
@@ -88,6 +88,7 @@ export async function context(userId: string, accountId: string): Promise<Ctx & 
   if (a.platform === "demo") return { token: "", externalId: "", account: a };
   const left = a.expires_at ? +new Date(a.expires_at) - Date.now() : Infinity;
   if (a.reconnect || !a.access_enc) throw new PublishError("Please reconnect this account.", true, true);
+  if (isVia(a.external_id) && viaOf(a.external_id!).own) { const key = await ownKey(userId); if (!key) throw new PublishError("Please reconnect this account.", true, true); return { token: key, externalId: a.external_id!, account: a }; }
   let token: string;
   if (left < 5 * 60_000 && canRefresh(a) && !(platform(a.platform, a.external_id)!.tokens!.own && left <= 0)) token = await refreshAccount(a);
   else if (left <= 0) { await markReconnect(a.id); throw new PublishError("Please reconnect this account.", true, true); }

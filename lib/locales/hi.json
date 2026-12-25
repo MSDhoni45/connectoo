@@ -453,5 +453,19 @@
 "Photo {n}": "फ़ोटो {n}",
 "For whatever you make": "आप जो भी बनाते हैं, उसके लिए",
 "Is it open today?": "क्या आज दुकान खुली है?",
-"Yes, until six. See you soon!": "हाँ, छह बजे तक। जल्दी मिलते हैं!"
+"Yes, until six. See you soon!": "हाँ, छह बजे तक। जल्दी मिलते हैं!",
+"With your own free Upload-Post account": "आपके अपने मुफ़्त Upload-Post खाते से",
+"Your Upload-Post key is on.": "आपकी Upload-Post की चालू है।",
+"Remove your Upload-Post key": "अपनी Upload-Post की हटाएँ",
+"Connect more with your own free key": "अपनी मुफ़्त की से और खाते जोड़ें",
+"{p} are not open to everyone here yet. A free Upload-Post account opens them for you today. Its free plan has monthly limits.": "{p} यहाँ अभी सबके लिए नहीं खुले हैं। मुफ़्त Upload-Post खाते से ये आपके लिए आज ही खुल जाते हैं। उसके मुफ़्त प्लान में हर महीने की सीमा है।",
+"Make a free Upload-Post account": "मुफ़्त Upload-Post खाता बनाएँ",
+"Make a key there and copy it": "वहाँ एक की बनाएँ और कॉपी करें",
+"Paste it here": "उसे यहाँ पेस्ट करें",
+"Turn them on": "इन्हें चालू करें",
+"We keep your key encrypted and use it only for your accounts.": "हम आपकी की को एन्क्रिप्ट करके रखते हैं और सिर्फ़ आपके खातों के लिए इस्तेमाल करते हैं।",
+"Your Upload-Post account is full. Make room there, then try again.": "आपका Upload-Post खाता भर गया है। वहाँ जगह बनाएँ, फिर कोशिश करें।",
+"Open Upload-Post": "Upload-Post खोलें",
+"That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "यह की स्वीकार नहीं हुई। इसे फिर से कॉपी करें, और अनुमति वाले IP पतों की सूची खाली छोड़ें।",
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "आपकी Upload-Post की काम नहीं कर रही। उसे खाते वाले पेज से हटाकर फिर से जोड़ें।"
 }

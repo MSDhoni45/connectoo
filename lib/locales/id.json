@@ -453,5 +453,19 @@
 "Photo {n}": "Foto {n}",
 "For whatever you make": "Untuk apa pun yang Anda buat",
 "Is it open today?": "Apakah hari ini buka?",
-"Yes, until six. See you soon!": "Ya, sampai jam enam. Sampai jumpa!"
+"Yes, until six. See you soon!": "Ya, sampai jam enam. Sampai jumpa!",
+"With your own free Upload-Post account": "Dengan akun Upload-Post gratis milik Anda",
+"Your Upload-Post key is on.": "Kunci Upload-Post Anda aktif.",
+"Remove your Upload-Post key": "Hapus kunci Upload-Post Anda",
+"Connect more with your own free key": "Hubungkan lebih banyak dengan kunci gratis Anda",
+"{p} are not open to everyone here yet. A free Upload-Post account opens them for you today. Its free plan has monthly limits.": "{p} belum dibuka untuk semua orang di sini. Akun Upload-Post gratis membukanya untuk Anda hari ini. Paket gratisnya memiliki batas bulanan.",
+"Make a free Upload-Post account": "Buat akun Upload-Post gratis",
+"Make a key there and copy it": "Buat kunci di sana lalu salin",
+"Paste it here": "Tempel di sini",
+"Turn them on": "Aktifkan",
+"We keep your key encrypted and use it only for your accounts.": "Kunci Anda kami simpan terenkripsi dan hanya dipakai untuk akun Anda.",
+"Your Upload-Post account is full. Make room there, then try again.": "Akun Upload-Post Anda penuh. Kosongkan tempat di sana, lalu coba lagi.",
+"Open Upload-Post": "Buka Upload-Post",
+"That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "Kunci itu tidak diterima. Salin lagi, dan biarkan daftar alamat IP yang diizinkan kosong.",
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Kunci Upload-Post Anda tidak berfungsi. Hapus di halaman Akun lalu tambahkan lagi."
 }

@@ -115,3 +115,4 @@ ul.accounts{list-style:none;padding:0;background:none;box-shadow:none;overflow:v
 .looks .chips{flex-wrap:wrap;overflow:visible}
 @media(min-width:44rem) and (max-width:55.99rem){.compose .side :is(.shot,.empty-shot){aspect-ratio:1}.compose .side .switch button{font-size:.8125rem;padding-inline:0;white-space:nowrap}.ask .row .btn{padding-inline:.7rem;font-size:.9375rem}}
 main>.btn.wide+*{margin-top:1.8rem}
+.own ol{display:grid;gap:.35rem;margin:0 auto 1rem;padding:0 0 0 1.3rem;width:fit-content;text-align:start}.own ol a{min-height:2.2rem;display:inline-flex;align-items:center}.own form.stack{max-width:26rem;margin:auto}.own .fine{margin:.9rem auto 0;font-size:.875rem}[dir=rtl] .own ol{padding:0 1.3rem 0 0}

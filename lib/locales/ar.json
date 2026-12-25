@@ -453,5 +453,19 @@
 "Photo {n}": "الصورة {n}",
 "For whatever you make": "لكل ما تصنعه",
 "Is it open today?": "هل المتجر مفتوح اليوم؟",
-"Yes, until six. See you soon!": "نعم، حتى السادسة. نراك قريبًا!"
+"Yes, until six. See you soon!": "نعم، حتى السادسة. نراك قريبًا!",
+"With your own free Upload-Post account": "بحسابك المجاني الخاص على Upload-Post",
+"Your Upload-Post key is on.": "مفتاح Upload-Post الخاص بك مفعّل.",
+"Remove your Upload-Post key": "إزالة مفتاح Upload-Post الخاص بك",
+"Connect more with your own free key": "اربط المزيد بمفتاحك المجاني",
+"{p} are not open to everyone here yet. A free Upload-Post account opens them for you today. Its free plan has monthly limits.": "{p} غير متاحة للجميع هنا بعد. حساب Upload-Post مجاني يتيحها لك اليوم. لخطته المجانية حدود شهرية.",
+"Make a free Upload-Post account": "أنشئ حساب Upload-Post مجانيًا",
+"Make a key there and copy it": "أنشئ مفتاحًا هناك وانسخه",
+"Paste it here": "الصقه هنا",
+"Turn them on": "فعّلها",
+"We keep your key encrypted and use it only for your accounts.": "نحفظ مفتاحك مشفّرًا ولا نستخدمه إلا لحساباتك.",
+"Your Upload-Post account is full. Make room there, then try again.": "حسابك على Upload-Post ممتلئ. وفّر مكانًا هناك ثم حاول مجددًا.",
+"Open Upload-Post": "افتح Upload-Post",
+"That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "لم يُقبل هذا المفتاح. انسخه مرة أخرى واترك قائمة عناوين IP المسموح بها فارغة.",
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "مفتاح Upload-Post الخاص بك لا يعمل. أزله من صفحة الحسابات ثم أضفه مجددًا."
 }

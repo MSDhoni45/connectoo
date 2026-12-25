@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
     {problem && <p className="alert" role="alert">{t(String(problem).slice(0, 200))}</p>}
     {!accounts.length && <p className="lead">{t("Press Connect beside an account. To look around first, use the practice account.")}</p>}
     <AccountLists accounts={accounts} user={user} />
-    {accounts.some((a) => platform(a.platform)?.post && !a.reconnect) && <p><Link className="btn wide" href="/app">{t("Write a post")}</Link></p>}
+    {accounts.some((a) => platform(a.platform)?.post && !a.reconnect) && <p style={{ marginBottom: "1.75rem" }}><Link className="btn wide" href="/app">{t("Write a post")}</Link></p>}
     <div className="column start"><section><h2 className="cap">{t("Settings")}</h2><ul className="group rows settings">
       <li><Link href="/ai"><Icon name="ai" /><span>{t("Use with your AI")}</span></Link></li>
       <li><Link href="/install"><Icon name="install" /><span>{t("Install on your phone or computer")}</span></Link></li>

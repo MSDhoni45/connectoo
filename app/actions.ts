@@ -12,7 +12,7 @@ import { addSaved, removeSaved } from "@/lib/saved";
 import { nextSlot, saveQueue } from "@/lib/queue";
 import { removeApp } from "@/lib/oauth";
 import { beginOAuth, callbackUrl, connectDemo, deleteUser, disconnect, listAccounts, saveAccount } from "@/lib/accounts";
-import { bringIn, canConnect, startBridge, viaBridge } from "@/lib/bridge";
+import { bringIn, canConnect, dropOwnKey, saveOwnKey, startBridge, viaBridge } from "@/lib/bridge";
 import { usage } from "@/lib/adapters/bridge";
 import { googleLogin, googleReady } from "@/lib/adapters/google";
 import type { Options } from "@/lib/adapters/types";
@@ -105,6 +105,12 @@ export async function connect(_: State, f: FormData): Promise<State> {
   catch (e) { if (e instanceof UserError) return { error: e.message }; throw e; }
   redirect(to);
 }
+export async function addKey(_: State, f: FormData): Promise<State> {
+  const u = await requireUser("/accounts");
+  if (!(await withinLimit(`connect:${u.id}`, 30, 3600))) return { error: "Too many tries. Please wait an hour." };
+  return guard(() => saveOwnKey(u, text(f, "key").trim()));
+}
+export async function removeKey() { await dropOwnKey(await requireUser("/accounts")); revalidatePath("/accounts"); revalidatePath("/app"); }
 export async function googleSignIn(f: FormData) {
   await loadSettings();
   if (!googleReady()) return;

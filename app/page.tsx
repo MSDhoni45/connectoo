@@ -7,6 +7,7 @@ import { SignIn } from "@/components/ui";
 import type { Adapter } from "@/lib/adapters/types";
 import { googleReady } from "@/lib/adapters/google";
 import { currentUser, safeNext } from "@/lib/auth";
+import { BRIDGE } from "@/lib/adapters/bridge";
 import { openFor } from "@/lib/bridge";
 import { getT } from "@/lib/i18n";
 import { PLATFORMS } from "@/lib/platforms";
@@ -36,7 +37,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ n
       <article className="t-inbox"><h3>{t("Answer everyone")}</h3><p>{t("Read comments from your accounts in one inbox and reply without switching apps.")}</p><div className="talks" aria-hidden="true"><span className="bubble">{t("Is it open today?")}</span><span className="bubble mine">{t("Yes, until six. See you soon!")}</span></div></article>
       <article className="t-works"><h3>{t("See what works")}</h3><p>{t("Likes, comments and shares for each post, and your best time to post.")}</p><div className="bars" aria-hidden="true">{[34, 48, 41, 66, 52, 78, 100].map((h, i) => <i key={i} style={{ "--h": `${h}%` } as React.CSSProperties} />)}</div></article></div></section>
     <section className="where"><h2>{t("Your platforms")}</h2><p className="lead">{t("Every platform sets its own rules for apps. We offer only what they allow.")}</p>
-      <div className="lists">{list("Connect today", all.filter((x) => open(x.id)), true)}{list("Coming soon", all.filter((x) => !open(x.id)))}</div></section>
+      <div className="lists">{list("Connect today", all.filter((x) => open(x.id)), true)}{list("With your own free Upload-Post account", all.filter((x) => !open(x.id) && x.id in BRIDGE), true)}{list("Coming soon", all.filter((x) => !open(x.id) && !(x.id in BRIDGE)))}</div></section>
     <section className="join">{photo("wheel")}<div><h2>{t("Start in a minute")}</h2><p className="lead">{t("All you need is your email.")}</p><a className="btn" href="#join">{t("Start free")}</a></div></section>
   </Shell>;
 }

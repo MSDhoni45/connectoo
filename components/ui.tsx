@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { approve, becomeOwner, cancel, compose, connect, edit, enter, hide, reply, retry, saveKeys, testAccount, testEmail, type Entry, type State } from "@/app/actions";
+import { addKey, approve, becomeOwner, cancel, compose, connect, edit, enter, hide, removeKey, reply, retry, saveKeys, testAccount, testEmail, type Entry, type State } from "@/app/actions";
 import { useT } from "@/components/language";
 import { island } from "@/components/island";
 import { GroupSheet, WordsSheet } from "@/components/sheet";
@@ -218,6 +218,16 @@ export function ConnectButton({ platform, name, label = "Connect", form, servers
         {form.fields.map((f) => <div className="stack" key={f.key}><label htmlFor={`${uid}-${f.key}`}>{t(f.label)}</label><input id={`${uid}-${f.key}`} name={f.key} type={f.secret ? "password" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder={f.hint} required /></div>)}</>}
       {servers && <><p>{t("Which server is your account on? It is the part after the last @ in your name.")}</p><label htmlFor={`${uid}-server`}>{t("Your server")}</label><select id={`${uid}-server`} name="server" dir="ltr">{servers.map((x) => <option key={x}>{x}</option>)}</select></>}
       <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t("Connect")}</button><Err s={s} /></form></dialog></>;
+}
+/** Someone's own free Upload-Post key opens the platforms that are not open to everyone here yet. */
+export function OwnKey({ names, ids, on }: { names: string; ids: string[]; on: boolean }) {
+  const { t } = useT(), [s, act, busy] = useActionState(addKey, none), id = useId();
+  if (on) return <section className="group rows own"><div className="row between"><span>{t("Your Upload-Post key is on.")}</span><form action={removeKey}><button className="link" aria-label={t("Remove your Upload-Post key")}>{t("Remove")}</button></form></div></section>;
+  return <section className="group key own"><div className="stackup" aria-hidden="true">{ids.map((x) => <Mark key={x} id={x} />)}</div><h2>{t("Connect more with your own free key")}</h2>
+    <p>{t("{p} are not open to everyone here yet. A free Upload-Post account opens them for you today. Its free plan has monthly limits.", { p: names })}</p>
+    <ol><li><a className="more" href="https://app.upload-post.com" target="_blank" rel="noreferrer">{t("Make a free Upload-Post account")}</a></li><li><a className="more" href="https://app.upload-post.com/api-keys" target="_blank" rel="noreferrer">{t("Make a key there and copy it")}</a></li><li><label htmlFor={id}>{t("Paste it here")}</label></li></ol>
+    <form action={act} className="stack"><input id={id} name="key" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" required maxLength={2000} /><button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t("Turn them on")}</button><Err s={s} /></form>
+    <p className="fine">{t("We keep your key encrypted and use it only for your accounts.")}</p></section>;
 }
 export function RetryButton({ id, label = "Fix and try again" }: { id: string; label?: string }) {
   const { t } = useT(); 

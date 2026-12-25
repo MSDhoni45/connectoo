@@ -453,5 +453,19 @@
 "Photo {n}": "Photo {n}",
 "For whatever you make": "Pour tout ce que vous créez",
 "Is it open today?": "C'est ouvert aujourd'hui ?",
-"Yes, until six. See you soon!": "Oui, jusqu'à six heures. À bientôt !"
+"Yes, until six. See you soon!": "Oui, jusqu'à six heures. À bientôt !",
+"With your own free Upload-Post account": "Avec votre propre compte Upload-Post gratuit",
+"Your Upload-Post key is on.": "Votre clé Upload-Post est active.",
+"Remove your Upload-Post key": "Retirer votre clé Upload-Post",
+"Connect more with your own free key": "Connectez-en plus avec votre propre clé gratuite",
+"{p} are not open to everyone here yet. A free Upload-Post account opens them for you today. Its free plan has monthly limits.": "{p} ne sont pas encore ouverts à tous ici. Un compte Upload-Post gratuit vous les ouvre dès aujourd’hui. Son offre gratuite a des limites mensuelles.",
+"Make a free Upload-Post account": "Créer un compte Upload-Post gratuit",
+"Make a key there and copy it": "Créez-y une clé et copiez-la",
+"Paste it here": "Collez-la ici",
+"Turn them on": "Les activer",
+"We keep your key encrypted and use it only for your accounts.": "Nous gardons votre clé chiffrée et ne l’utilisons que pour vos comptes.",
+"Your Upload-Post account is full. Make room there, then try again.": "Votre compte Upload-Post est plein. Libérez une place, puis réessayez.",
+"Open Upload-Post": "Ouvrir Upload-Post",
+"That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "Cette clé n’a pas été acceptée. Copiez-la à nouveau et laissez vide la liste des adresses IP autorisées.",
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Votre clé Upload-Post ne fonctionne pas. Retirez-la sur la page Comptes, puis ajoutez-la à nouveau."
 }

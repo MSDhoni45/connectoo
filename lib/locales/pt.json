@@ -453,5 +453,19 @@
 "Photo {n}": "Foto {n}",
 "For whatever you make": "Para tudo o que você faz",
 "Is it open today?": "Está aberto hoje?",
-"Yes, until six. See you soon!": "Sim, até as seis. Até logo!"
+"Yes, until six. See you soon!": "Sim, até as seis. Até logo!",
+"With your own free Upload-Post account": "Com sua própria conta gratuita do Upload-Post",
+"Your Upload-Post key is on.": "Sua chave do Upload-Post está ativa.",
+"Remove your Upload-Post key": "Remover sua chave do Upload-Post",
+"Connect more with your own free key": "Conecte mais com sua própria chave gratuita",
+"{p} are not open to everyone here yet. A free Upload-Post account opens them for you today. Its free plan has monthly limits.": "{p} ainda não estão abertos para todos aqui. Uma conta gratuita do Upload-Post abre todos para você hoje. O plano gratuito tem limites mensais.",
+"Make a free Upload-Post account": "Crie uma conta gratuita no Upload-Post",
+"Make a key there and copy it": "Crie uma chave lá e copie",
+"Paste it here": "Cole aqui",
+"Turn them on": "Ativar",
+"We keep your key encrypted and use it only for your accounts.": "Guardamos sua chave criptografada e só a usamos para suas contas.",
+"Your Upload-Post account is full. Make room there, then try again.": "Sua conta do Upload-Post está cheia. Libere espaço lá e tente de novo.",
+"Open Upload-Post": "Abrir o Upload-Post",
+"That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "Essa chave não foi aceita. Copie de novo e deixe vazia a lista de endereços IP permitidos.",
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Sua chave do Upload-Post não está funcionando. Remova-a na página Contas e adicione de novo."
 }
