@@ -469,9 +469,10 @@
 "That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "यह की स्वीकार नहीं हुई। इसे फिर से कॉपी करें, और अनुमति वाले IP पतों की सूची खाली छोड़ें।",
 "Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "आपकी Upload-Post की काम नहीं कर रही। उसे खाते वाले पेज से हटाकर फिर से जोड़ें।",
 "{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.": "{p} ने फिर से {name} भेजा, जो पहले से जुड़ा है। पहले {p} से साइन आउट करें, फिर कोशिश करें।",
-"Switch your {p} account first": "पहले अपना {p} अकाउंट बदलें",
-"{p} remembers who is signed in, so it would connect the same account again.": "{p} याद रखता है कि कौन साइन इन है, इसलिए वही अकाउंट फिर से जुड़ जाएगा।",
 "Sign out of {p}, or switch account there": "{p} से साइन आउट करें, या वहाँ अकाउंट बदलें",
 "Come back here and continue": "यहाँ वापस आकर आगे बढ़ें",
-"Continue to {p}": "{p} पर जाएँ"
+"Continue to {p}": "{p} पर जाएँ",
+"You only do this once. After that, all your {p} accounts stay connected here together.": "यह सिर्फ़ एक बार करना है। उसके बाद आपके सभी {p} अकाउंट यहाँ एक साथ जुड़े रहते हैं।",
+"Don't want to sign out? Open this site in a private window and add the account there.": "साइन आउट नहीं करना चाहते? इस साइट को प्राइवेट विंडो में खोलें और अकाउंट वहाँ जोड़ें।",
+"Add another {p} account": "एक और {p} अकाउंट जोड़ें"
 }

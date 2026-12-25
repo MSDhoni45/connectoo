@@ -469,9 +469,10 @@
 "That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "Cette clé n’a pas été acceptée. Copiez-la à nouveau et laissez vide la liste des adresses IP autorisées.",
 "Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Votre clé Upload-Post ne fonctionne pas. Retirez-la sur la page Comptes, puis ajoutez-la à nouveau.",
 "{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.": "{p} a renvoyé {name}, déjà connecté. Déconnectez-vous d’abord de {p}, puis réessayez.",
-"Switch your {p} account first": "Changez d’abord de compte {p}",
-"{p} remembers who is signed in, so it would connect the same account again.": "{p} se souvient de la personne connectée et relierait donc le même compte.",
 "Sign out of {p}, or switch account there": "Déconnectez-vous de {p} ou changez-y de compte",
 "Come back here and continue": "Revenez ici et continuez",
-"Continue to {p}": "Continuer vers {p}"
+"Continue to {p}": "Continuer vers {p}",
+"You only do this once. After that, all your {p} accounts stay connected here together.": "À faire une seule fois. Ensuite, tous vos comptes {p} restent connectés ici ensemble.",
+"Don't want to sign out? Open this site in a private window and add the account there.": "Vous ne voulez pas vous déconnecter ? Ouvrez ce site dans une fenêtre privée et ajoutez-y le compte.",
+"Add another {p} account": "Ajouter un autre compte {p}"
 }

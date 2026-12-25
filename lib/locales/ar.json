@@ -469,9 +469,10 @@
 "That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "لم يُقبل هذا المفتاح. انسخه مرة أخرى واترك قائمة عناوين IP المسموح بها فارغة.",
 "Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "مفتاح Upload-Post الخاص بك لا يعمل. أزله من صفحة الحسابات ثم أضفه مجددًا.",
 "{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.": "أعاد {p} الحساب {name} وهو مربوط بالفعل. سجّل الخروج من {p} أولًا ثم حاول مجددًا.",
-"Switch your {p} account first": "بدّل حسابك على {p} أولًا",
-"{p} remembers who is signed in, so it would connect the same account again.": "يتذكر {p} من سجّل الدخول، لذلك سيربط الحساب نفسه مرة أخرى.",
 "Sign out of {p}, or switch account there": "سجّل الخروج من {p} أو بدّل الحساب هناك",
 "Come back here and continue": "عُد إلى هنا وتابع",
-"Continue to {p}": "المتابعة إلى {p}"
+"Continue to {p}": "المتابعة إلى {p}",
+"You only do this once. After that, all your {p} accounts stay connected here together.": "تفعل هذا مرة واحدة فقط. بعدها تبقى كل حساباتك على {p} مربوطة هنا معًا.",
+"Don't want to sign out? Open this site in a private window and add the account there.": "لا تريد تسجيل الخروج؟ افتح هذا الموقع في نافذة خاصة وأضف الحساب هناك.",
+"Add another {p} account": "إضافة حساب آخر على {p}"
 }
