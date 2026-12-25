@@ -101,7 +101,7 @@ export async function connect(_: State, f: FormData): Promise<State> {
   const server = p.servers ? text(f, "server") : null;
   if (server !== null && !p.servers!.includes(server)) return { error: "Choose your server from the list." };
   let to: string;
-  try { to = await p.auth.url({ ...(await beginOAuth(id, u.id, "/accounts", server)), redirect: callbackUrl(id), server: server ?? undefined, another: (await listAccounts(u.id)).some((a) => a.platform === id && !a.reconnect) }); }
+  try { to = await p.auth.url({ ...(await beginOAuth(id, u.id, text(f, "more") ? "/accounts?more=1" : "/accounts", server)), redirect: callbackUrl(id), server: server ?? undefined, another: (await listAccounts(u.id)).some((a) => a.platform === id && !a.reconnect) }); }
   catch (e) { if (e instanceof UserError) return { error: e.message }; throw e; }
   redirect(to);
 }

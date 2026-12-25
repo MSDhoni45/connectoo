@@ -467,5 +467,11 @@
 "Your Upload-Post account is full. Make room there, then try again.": "Tu cuenta de Upload-Post está llena. Haz sitio allí y vuelve a intentarlo.",
 "Open Upload-Post": "Abrir Upload-Post",
 "That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "No se aceptó esa clave. Cópiala de nuevo y deja vacía la lista de direcciones IP permitidas.",
-"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Tu clave de Upload-Post no funciona. Quítala en la página Cuentas y vuelve a añadirla."
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Tu clave de Upload-Post no funciona. Quítala en la página Cuentas y vuelve a añadirla.",
+"{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.": "{p} devolvió {name}, que ya está conectada. Cierra sesión en {p} y vuelve a intentarlo.",
+"Switch your {p} account first": "Primero cambia de cuenta en {p}",
+"{p} remembers who is signed in, so it would connect the same account again.": "{p} recuerda quién ha iniciado sesión, así que conectaría otra vez la misma cuenta.",
+"Sign out of {p}, or switch account there": "Cierra sesión en {p} o cambia de cuenta allí",
+"Come back here and continue": "Vuelve aquí y continúa",
+"Continue to {p}": "Continuar a {p}"
 }

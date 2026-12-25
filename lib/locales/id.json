@@ -467,5 +467,11 @@
 "Your Upload-Post account is full. Make room there, then try again.": "Akun Upload-Post Anda penuh. Kosongkan tempat di sana, lalu coba lagi.",
 "Open Upload-Post": "Buka Upload-Post",
 "That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "Kunci itu tidak diterima. Salin lagi, dan biarkan daftar alamat IP yang diizinkan kosong.",
-"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Kunci Upload-Post Anda tidak berfungsi. Hapus di halaman Akun lalu tambahkan lagi."
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "Kunci Upload-Post Anda tidak berfungsi. Hapus di halaman Akun lalu tambahkan lagi.",
+"{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.": "{p} mengirim lagi {name}, yang sudah terhubung. Keluar dari {p} dulu, lalu coba lagi.",
+"Switch your {p} account first": "Ganti akun {p} Anda dulu",
+"{p} remembers who is signed in, so it would connect the same account again.": "{p} mengingat siapa yang masuk, jadi akun yang sama akan terhubung lagi.",
+"Sign out of {p}, or switch account there": "Keluar dari {p}, atau ganti akun di sana",
+"Come back here and continue": "Kembali ke sini dan lanjutkan",
+"Continue to {p}": "Lanjut ke {p}"
 }

@@ -1,4 +1,4 @@
-import { callbackUrl, finishOAuth, saveAccount } from "@/lib/accounts";
+import { callbackUrl, finishOAuth, listAccounts, saveAccount } from "@/lib/accounts";
 import { googleLogin } from "@/lib/adapters/google";
 import { currentUser, startSession } from "@/lib/auth";
 import { APP_URL } from "@/lib/config";
@@ -22,7 +22,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
     if (login) { await startSession(await googleLogin.email(args)); return go(s.next); }
     const a = platform(id);
     if (!a?.ready() || !a.auth) return go(home, "That is not available yet.");
-    await saveAccount(user!.id, id, await a.auth.exchange(args));
+    const found = await a.auth.exchange(args), all = [found].flat(), had = (await listAccounts(user!.id)).filter((x) => x.platform === id && !x.reconnect);
+    await saveAccount(user!.id, id, found);
+    // Platforms remember who is signed in and may send the same account again without asking.
+    if (s.next.includes("more=1") && all.every((x) => had.some((h) => h.external_id === x.externalId))) return go("/accounts", msg("{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.", { p: a.name, name: all[0].handle.slice(0, 40) }));
     return go("/accounts");
   } catch (e) {
     console.error("connect failed", id, e instanceof Error ? e.message.slice(0, 80) : "error");

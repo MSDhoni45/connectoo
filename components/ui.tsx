@@ -206,18 +206,19 @@ export function Approval({ id, version, content, timed, when, mine, kind, spec, 
 }
 type ConnectFormSpec = { help: string; open: string; openLabel: string; fields: { key: string; label: string; hint: string; secret?: boolean }[] };
 /** One press where the platform has its own sign-in page. Otherwise a short sheet that says what to paste. */
-export function ConnectButton({ platform, name, label = "Connect", form, servers }: { platform: string; name: string; label?: string; form?: ConnectFormSpec; servers?: string[] }) {
+export function ConnectButton({ platform, name, label = "Connect", form, servers, leave }: { leave?: string; platform: string; name: string; label?: string; form?: ConnectFormSpec; servers?: string[] }) {
   const { t } = useT(), [s, act, busy] = useActionState(connect, none), sheet = useRef<HTMLDialogElement>(null), uid = useId();
   useEffect(() => { if (s.ok) sheet.current?.close(); }, [s.ok]);
   const aria = `${t(label)} ${platform}`;
-  if (!form && !servers) return <form action={act}><input type="hidden" name="platform" value={platform} /><button className="btn small" disabled={busy} aria-label={aria}>{busy ? t("Opening…") : t(label)}</button><Err s={s} /></form>;
+  if (!form && !servers && !leave) return <form action={act}><input type="hidden" name="platform" value={platform} /><button className="btn small" disabled={busy} aria-label={aria}>{busy ? t("Opening…") : t(label)}</button><Err s={s} /></form>;
   return <><button className="btn small" aria-label={aria} onClick={() => sheet.current?.showModal()}>{t(label)}</button>
     <dialog ref={sheet} aria-labelledby={`h-${uid}`} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}><form action={act} className="stack"><input type="hidden" name="platform" value={platform} />
-      <div className="who"><Mark id={platform} /><h2 id={`h-${uid}`}>{t("Connect {name}", { name })}</h2><button type="button" className="round drop" aria-label={t("Close")} onClick={() => sheet.current?.close()} /></div>
+      <div className="who"><Mark id={platform} /><h2 id={`h-${uid}`}>{leave ? t("Switch your {p} account first", { p: name }) : t("Connect {name}", { name })}</h2><button type="button" className="round drop" aria-label={t("Close")} onClick={() => sheet.current?.close()} /></div>
+      {leave && <div className="own"><input type="hidden" name="more" value="1" /><p>{t("{p} remembers who is signed in, so it would connect the same account again.", { p: name })}</p><ol><li><a className="more" href={leave} target="_blank" rel="noreferrer">{t("Sign out of {p}, or switch account there", { p: name })}</a></li><li>{t("Come back here and continue")}</li></ol></div>}
       {form && <><p>{t(form.help)}</p><p><a className="more" href={form.open} target="_blank" rel="noreferrer">{t(form.openLabel)}</a></p>
         {form.fields.map((f) => <div className="stack" key={f.key}><label htmlFor={`${uid}-${f.key}`}>{t(f.label)}</label><input id={`${uid}-${f.key}`} name={f.key} type={f.secret ? "password" : "text"} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder={f.hint} required /></div>)}</>}
       {servers && <><p>{t("Which server is your account on? It is the part after the last @ in your name.")}</p><label htmlFor={`${uid}-server`}>{t("Your server")}</label><select id={`${uid}-server`} name="server" dir="ltr">{servers.map((x) => <option key={x}>{x}</option>)}</select></>}
-      <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : t("Connect")}</button><Err s={s} /></form></dialog></>;
+      <button className="btn wide" disabled={busy}>{busy ? t("One moment…") : leave ? t("Continue to {p}", { p: name }) : t("Connect")}</button><Err s={s} /></form></dialog></>;
 }
 /** Someone's own free Upload-Post key opens the platforms that are not open to everyone here yet. */
 export function OwnKey({ names, ids, on }: { names: string; ids: string[]; on: boolean }) {

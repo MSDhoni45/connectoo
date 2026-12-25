@@ -467,5 +467,11 @@
 "Your Upload-Post account is full. Make room there, then try again.": "आपका Upload-Post खाता भर गया है। वहाँ जगह बनाएँ, फिर कोशिश करें।",
 "Open Upload-Post": "Upload-Post खोलें",
 "That key was not accepted. Copy it again, and leave the list of allowed IP addresses empty.": "यह की स्वीकार नहीं हुई। इसे फिर से कॉपी करें, और अनुमति वाले IP पतों की सूची खाली छोड़ें।",
-"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "आपकी Upload-Post की काम नहीं कर रही। उसे खाते वाले पेज से हटाकर फिर से जोड़ें।"
+"Your Upload-Post key is not working. Remove it on the Accounts page and add it again.": "आपकी Upload-Post की काम नहीं कर रही। उसे खाते वाले पेज से हटाकर फिर से जोड़ें।",
+"{p} sent back {name}, which is already connected. Sign out of {p} first, then try again.": "{p} ने फिर से {name} भेजा, जो पहले से जुड़ा है। पहले {p} से साइन आउट करें, फिर कोशिश करें।",
+"Switch your {p} account first": "पहले अपना {p} अकाउंट बदलें",
+"{p} remembers who is signed in, so it would connect the same account again.": "{p} याद रखता है कि कौन साइन इन है, इसलिए वही अकाउंट फिर से जुड़ जाएगा।",
+"Sign out of {p}, or switch account there": "{p} से साइन आउट करें, या वहाँ अकाउंट बदलें",
+"Come back here and continue": "यहाँ वापस आकर आगे बढ़ें",
+"Continue to {p}": "{p} पर जाएँ"
 }
